@@ -1,46 +1,5 @@
-# --- Node / Next.js ---
-node_modules/
+﻿node_modules/
 .next/
-out/
-dist/
-.turbo/
-.vercel/
-*.log
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-pnpm-debug.log*
-
-# --- Env & local config ---
 .env
-.env.*        # .env.local, .env.production, etc.
-
-# --- Frontend uploads / outputs ---
-public/uploads/
-Vyzen View/
-
-# --- Models & large AI artifacts (never commit) ---
-public/models/
-*.pt
-*.onnx
-*.ckpt
-*.safetensors
-*.pth
-*.pkl
-*.bin
-
-# --- Python/venv (if anything creeps in) ---
-.venv/
-venv/
-env/
-.yoloenv/
-
-# --- OS / Editor junk ---
+.env.local
 .DS_Store
-Thumbs.db
-*.swp
-*.swo
-.idea/
-.vscode/*
-!.vscode/settings.json
-!.vscode/extensions.json
