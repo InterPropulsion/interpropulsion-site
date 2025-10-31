@@ -1,0 +1,463 @@
+"use client";
+import React, { useState, useEffect, useRef } from "react";
+// --- Simple client TTS (Web Speech API) ---
+function useTTS({ rate = 0.95, pitch = 0.8, voiceQuery = /male|en.*(us)?/i } = {}) {
+  const synthRef = React.useRef(null);
+  const [enabled, setEnabled] = React.useState(true);
+  const [voice, setVoice] = React.useState(null);
+
+  React.useEffect(() => {
+    synthRef.current = window.speechSynthesis;
+    const assign = () => {
+      const voices = synthRef.current?.getVoices?.() || [];
+      // try to pick a deeper male English voice
+      const v =
+        voices.find(v => voiceQuery.test(`${v.name} ${v.lang}`)) ||
+        voices.find(v => /en/i.test(v.lang)) ||
+        voices[0] ||
+        null;
+      setVoice(v);
+    };
+    assign();
+    // voices load asynchronously in some browsers
+    if (window.speechSynthesis) {
+      window.speechSynthesis.onvoiceschanged = assign;
+    }
+  }, [voiceQuery]);
+
+  const speak = React.useCallback((text) => {
+    if (!enabled || !text || !window.speechSynthesis) return;
+    // cancel any previous utterances
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    if (voice) u.voice = voice;
+    u.rate = rate;   // < 1.0 deeper & slower
+    u.pitch = pitch; // < 1.0 deeper tone
+    u.volume = 1.0;
+    window.speechSynthesis.speak(u);
+  }, [enabled, rate, pitch, voice]);
+
+  const stop = React.useCallback(() => window.speechSynthesis?.cancel(), []);
+  return { enabled, setEnabled, speak, stop, voice };
+}
+
+
+/* ---------- Health check ---------- */
+function useBackendHealth() {
+  const [state, setState] = useState({ ok: false, loading: true });
+  useEffect(() => {
+    let active = true;
+    const ping = async () => {
+      try {
+        const r = await fetch("/api/health", { cache: "no-store" });
+        const j = await r.json();
+        active && setState({ ok: !!j.ok, loading: false });
+      } catch {
+        active && setState({ ok: false, loading: false });
+      }
+    };
+    ping();
+    const id = setInterval(ping, 8000);
+    return () => {
+      active = false;
+      clearInterval(id);
+    };
+  }, []);
+  return state;
+}
+
+function OnlineBadge() {
+  const { ok, loading } = useBackendHealth();
+  const label = loading ? "Checking…" : ok ? "Online" : "Offline";
+  const bg = loading ? "#777" : ok ? "#1db954" : "#e53935";
+  return (
+    <span
+      style={{
+        display: "inline-block",
+        marginTop: 8,
+        padding: "4px 10px",
+        borderRadius: 999,
+        fontSize: 12,
+        background: bg,
+        color: "#fff",
+      }}
+    >
+      {label}
+    </span>
+  );
+}
+
+/* ---------- Starfield bg ---------- */
+function Starfield({ count = 150, speed = 0.05 }) {
+  const canvasRef = useRef(null);
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const ctx = canvas.getContext("2d", { alpha: true });
+    let w, h, rafId;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const resize = () => {
+      w = window.innerWidth;
+      h = window.innerHeight;
+      canvas.width = Math.floor(w * dpr);
+      canvas.height = Math.floor(h * dpr);
+      canvas.style.width = w + "px";
+      canvas.style.height = h + "px";
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+    resize();
+    window.addEventListener("resize", resize);
+
+    const stars = Array.from({ length: count }, () => ({
+      x: Math.random() * w,
+      y: Math.random() * h,
+      z: Math.random() * 1 + 0.2,
+      r: Math.random() * 1.2 + 0.2,
+      tw: Math.random() * Math.PI * 2,
+    }));
+
+    const prefersReduced =
+      window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+
+    const draw = () => {
+      ctx.clearRect(0, 0, w, h);
+      for (const s of stars) {
+        s.tw += 0.02 + s.z * 0.01;
+        const alpha = 0.35 + 0.45 * Math.abs(Math.sin(s.tw));
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = "#fff";
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        ctx.fill();
+        s.x -= speed + s.z * 0.6;
+        if (s.x < -2) {
+          s.x = w + Math.random() * 50;
+          s.y = Math.random() * h;
+          s.z = Math.random() * 1 + 0.2;
+          s.r = Math.random() * 1.2 + 0.2;
+          s.tw = Math.random() * Math.PI * 2;
+        }
+      }
+      if (!prefersReduced) rafId = requestAnimationFrame(draw);
+    };
+    draw();
+    return () => {
+      cancelAnimationFrame(rafId);
+      window.removeEventListener("resize", resize);
+    };
+  }, [count, speed]);
+
+  return (
+    <canvas
+      ref={canvasRef}
+      style={{
+        position: "fixed",
+        inset: 0,
+        zIndex: 0,
+        pointerEvents: "none",
+        background:
+          "radial-gradient(1200px 800px at 50% -200px, rgba(26,115,232,0.08), transparent)",
+      }}
+    />
+  );
+}
+
+/* ---------- Top loading bar ---------- */
+function LoadingBar({ active }) {
+  const [w, setW] = useState(0);
+  useEffect(() => {
+    let tick, finish;
+    if (active) {
+      setW(0);
+      tick = setInterval(
+        () =>
+          setW((p) => (p < 90 ? Math.min(90, p + 8 + Math.random() * 6) : p)),
+        180
+      );
+    } else {
+      setW(100);
+      finish = setTimeout(() => setW(0), 350);
+    }
+    return () => {
+      clearInterval(tick);
+      clearTimeout(finish);
+    };
+  }, [active]);
+  return (
+    <div
+      style={{
+        position: "fixed",
+        top: 0,
+        left: 0,
+        right: 0,
+        height: 3,
+        background: "transparent",
+        zIndex: 9999,
+        pointerEvents: "none",
+      }}
+    >
+      <div
+        style={{
+          height: "100%",
+          width: `${w}%`,
+          background: "#1a73e8",
+          transition: "width 180ms ease",
+          boxShadow: w > 0 ? "0 0 8px rgba(26,115,232,0.6)" : "none",
+          opacity: w === 0 ? 0 : 1,
+        }}
+      />
+    </div>
+  );
+}
+
+/* ---------- Page ---------- */
+export default function VyzenAI() {
+  const [caption, setCaption] = useState("");
+    const [file, setFile] = useState(null);
+  const [loading, setLoading] = useState(false);
+  
+  const [error, setError] = useState("");
+
+  // task generation
+  const [task, setTask] = useState("");
+  const [taskLoading, setTaskLoading] = useState(false);
+  const { enabled: ttsOn, setEnabled: setTtsOn, speak, stop } = useTTS({
+    rate: 0.92, pitch: 0.75, voiceQuery: /baritone|male|en.*us/i
+  });
+  React.useEffect(() => {
+    speak("Hello user, select an image you want to know about.");
+  }, [speak]);
+  React.useEffect(() => {
+    if (caption) speak(caption);
+  }, [caption, speak]);
+   React.useEffect(() => {
+    if (task) speak(task);
+  }, [task, speak]);
+
+
+
+  function onFileChange(e) {
+    setFile(e.target.files?.[0] || null);
+    setCaption("");
+    setTask("");
+    setError("");
+  }
+
+  async function handleAnalyze() {
+    if (!file) return alert("Pick an image first.");
+    setLoading(true);
+    setError("");
+    setCaption("");
+    setTask("");
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await fetch("/api/analyze", { method: "POST", body: fd });
+      const text = await res.text();
+      let data;
+      try {
+        data = JSON.parse(text);
+      } catch {
+        throw new Error(text);
+      }
+      if (!res.ok) throw new Error(data.detail || "Server error");
+      setCaption(data.caption || "(no caption)");
+    } catch (e) {
+      setError(String(e.message || e));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleGenerateTask() {
+    if (!caption) return;
+    setTaskLoading(true);
+    setTask("");
+    try {
+      const r = await fetch("/api/generate-task", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ caption }),
+      });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error || "Task gen failed");
+      setTask(j.task);
+    } catch (e) {
+      setTask(`(error) ${String(e.message || e)}`);
+    } finally {
+      setTaskLoading(false);
+    }
+  }
+
+  return (
+    <main
+      style={{
+        minHeight: "100vh",
+        background: "#050505",
+        color: "#f5f5f5",
+        fontFamily: "system-ui, sans-serif",
+        textAlign: "center",
+        paddingTop: 80,
+        position: "relative",
+        zIndex: 1,
+      }}
+    >
+      <LoadingBar active={loading || taskLoading} />
+      <Starfield count={240} speed={0.4} />
+
+      <style jsx global>{`
+        @keyframes vyzen-fade-in {
+          from {
+            opacity: 0;
+            transform: translateY(6px);
+          }
+          to {
+            opacity: 1;
+            transform: translateY(0);
+          }
+        }
+        @keyframes vyzen-pulse {
+          0% {
+            box-shadow: 0 0 0 rgba(26, 115, 232, 0);
+            border-color: #222;
+          }
+          35% {
+            box-shadow: 0 0 24px rgba(26, 115, 232, 0.35);
+            border-color: rgba(26, 115, 232, 0.55);
+          }
+          70% {
+            box-shadow: 0 0 12px rgba(26, 115, 232, 0.18);
+            border-color: rgba(26, 115, 232, 0.35);
+          }
+          100% {
+            box-shadow: 0 0 0 rgba(26, 115, 232, 0);
+            border-color: #222;
+          }
+        }
+        @keyframes vyzen-spin {
+          to {
+            transform: rotate(360deg);
+          }
+        }
+      `}</style>
+
+      <h1 style={{ fontFamily: "'Pacifico', cursive", fontSize: 44, marginBottom: 6 }}>
+        Vyzen{" "}
+        <span style={{ fontFamily: "Orbitron, sans-serif", color: "#1a73e8", fontWeight: 700 }}>
+          AI
+        </span>
+      </h1>
+      <p style={{ color: "#aaa", marginBottom: 10 }}>
+        Visualize your image — Load your file to get the textual meaning.
+      </p>
+      <OnlineBadge />
+
+      <div style={{ marginTop: 20 }}>
+        <input type="file" accept="image/*" onChange={onFileChange} style={{ marginTop: 16 }} />
+      </div>
+
+      <button
+        onClick={handleAnalyze}
+        disabled={loading || !file}
+        style={{
+          marginTop: 12,
+          padding: "10px 16px",
+          background: "#000",
+          color: "#fff",
+          border: "1px solid #333",
+          borderRadius: 8,
+          cursor: loading ? "not-allowed" : "pointer",
+          display: "inline-flex",
+          alignItems: "center",
+          gap: 8,
+        }}
+      >
+        {loading && (
+          <span
+            style={{
+              width: 14,
+              height: 14,
+              borderRadius: "50%",
+              border: "2px solid rgba(255,255,255,0.3)",
+              borderTopColor: "#fff",
+              display: "inline-block",
+              animation: "vyzen-spin 0.8s linear infinite",
+            }}
+          />
+        )}
+        {loading ? "Analyzing..." : "Analyze Image"}
+      </button>
+
+      {/* Caption card */}
+      {caption && (
+        <div
+          key={caption}
+          style={{
+            marginTop: 40,
+            padding: 24,
+            background: "#0f0f10",
+            border: "1px solid #222",
+            borderRadius: 10,
+            maxWidth: 720,
+            marginLeft: "auto",
+            marginRight: "auto",
+            textAlign: "center",
+            animation: "vyzen-fade-in 420ms ease-out both, vyzen-pulse 1200ms ease-out 1",
+          }}
+        >
+          <div style={{ color: "#9aa0a6", fontSize: 12, marginBottom: 8, textTransform: "uppercase", letterSpacing: 1 }}>
+            Caption
+          </div>
+          <div style={{ fontSize: 18, lineHeight: 1.8, fontWeight: 500, color: "#f5f5f5" }}>
+            {caption}
+          </div>
+        </div>
+      )}
+
+      {/* Generate task + output */}
+      {caption && (
+        <>
+          <button
+            onClick={handleGenerateTask}
+            disabled={taskLoading}
+            style={{
+              marginTop: 14,
+              padding: "8px 14px",
+              background: "#111",
+              color: "#fff",
+              border: "1px solid #2a2a2a",
+              borderRadius: 8,
+              cursor: taskLoading ? "not-allowed" : "pointer",
+            }}
+          >
+            {taskLoading ? "Thinking..." : "Generate Task"}
+          </button>
+
+          {task && (
+            <div
+              key={task}
+              style={{
+                whiteSpace: "pre-wrap",
+                marginTop: 14,
+                padding: 16,
+                background: "#0b0c10",
+                border: "1px dashed #2b2f36",
+                borderRadius: 8,
+                maxWidth: 720,
+                marginLeft: "auto",
+                marginRight: "auto",
+                color: "#e8eaed",
+                fontSize: 16,
+                textAlign: "left",
+                animation: "vyzen-fade-in 320ms ease-out both",
+              }}
+            >
+              {task}
+            </div>
+          )}
+        </>
+      )}
+
+      {error && <p style={{ color: "#f66", marginTop: 12 }}>{error}</p>}
+    </main>
+  );
+}
