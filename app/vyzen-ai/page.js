@@ -176,6 +176,21 @@ function Starfield({ count = 150, speed = 0.05 }) {
     />
   );
 }
+function parseTasks(taskText) {
+  // Splits numbered or bulleted lists into clean items
+  return (taskText || "")
+    .split(/\r?\n+/)
+    .map(s => s.replace(/^\s*(?:[-*•]|\d+[.)-])\s*/, "").trim())
+    .filter(Boolean);
+}
+
+function handleTaskClick(item) {
+  if (!chatRef.current) return;
+  // Seed the chat with a “do this task” instruction
+  const prompt = `Help me accomplish this step end-to-end:\n\n"${item}"\n\nAsk me the minimal questions you need, then give step-by-step actions.`;
+  chatRef.current.openWithPrompt(prompt);
+}
+
 
 /* ---------- Top loading bar ---------- */
 function LoadingBar({ active }) {
@@ -224,7 +239,9 @@ function LoadingBar({ active }) {
     </div>
   );
 }
-function VyzenChat() {
+const VyzenChat = React.forwardRef(function VyzenChat(_props, ref) {
+  const chatRef = React.useRef(null);
+
   const [open, setOpen] = React.useState(false);
   const [input, setInput] = React.useState("");
   const [busy, setBusy] = React.useState(false);
@@ -237,19 +254,13 @@ function VyzenChat() {
     endRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, open]);
 
-  async function sendMessage(e) {
-    e?.preventDefault?.();
-    const text = input.trim();
-    if (!text || busy) return;
-    setInput("");
-    const next = [...messages, { role: "user", content: text }];
-    setMessages(next);
+  async function sendMessages(next) {
     setBusy(true);
     try {
       const r = await fetch("/api/chat", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ messages: next }),
+        body: JSON.stringify({ messages: next })
       });
       const data = await r.json();
       if (!r.ok) throw new Error(data.error || "Chat error");
@@ -261,9 +272,30 @@ function VyzenChat() {
     }
   }
 
+  async function handleSubmit(e) {
+    e?.preventDefault?.();
+    const text = input.trim();
+    if (!text || busy) return;
+    setInput("");
+    const next = [...messages, { role: "user", content: text }];
+    setMessages(next);
+    await sendMessages(next);
+  }
+
+  // Expose: open chat and immediately send a prompt
+  React.useImperativeHandle(ref, () => ({
+    async openWithPrompt(prompt) {
+      setOpen(true);
+      const text = prompt.trim();
+      if (!text) return;
+      const next = [...messages, { role: "user", content: text }];
+      setMessages(next);
+      await sendMessages(next);
+    }
+  }));
+
   return (
     <>
-      {/* Toggle button */}
       <button
         onClick={() => setOpen(o => !o)}
         style={{
@@ -276,7 +308,6 @@ function VyzenChat() {
         {open ? "Close Vyzen" : "Chat with Vyzen"}
       </button>
 
-      {/* Drawer */}
       {open && (
         <div
           style={{
@@ -288,24 +319,15 @@ function VyzenChat() {
             boxShadow: "0 16px 48px rgba(0,0,0,0.45)"
           }}
         >
-          {/* Header */}
           <div style={{ padding: "12px 14px", borderBottom: "1px solid #1f2937", display: "flex", alignItems: "center", gap: 8 }}>
             <div style={{ width: 10, height: 10, background: "#22c55e", borderRadius: 999 }} />
             <div style={{ fontWeight: 700 }}>Vyzen Assistant</div>
             <div style={{ marginLeft: "auto", opacity: 0.7, fontSize: 12 }}>Llama 3.x</div>
           </div>
 
-          {/* Messages */}
           <div style={{ padding: 12, overflowY: "auto", flex: 1 }}>
             {messages.map((m, i) => (
-              <div
-                key={i}
-                style={{
-                  margin: "8px 0",
-                  display: "flex",
-                  justifyContent: m.role === "user" ? "flex-end" : "flex-start"
-                }}
-              >
+              <div key={i} style={{ margin: "8px 0", display: "flex", justifyContent: m.role === "user" ? "flex-end" : "flex-start" }}>
                 <div
                   style={{
                     maxWidth: "80%",
@@ -315,7 +337,7 @@ function VyzenChat() {
                     borderRadius: 12,
                     padding: "8px 10px",
                     color: "#e5e7eb",
-                    fontSize: 14,
+                    fontSize: 14
                   }}
                 >
                   {m.content}
@@ -324,10 +346,7 @@ function VyzenChat() {
             ))}
             {busy && (
               <div style={{ margin: "8px 0", display: "flex" }}>
-                <div style={{
-                  background: "#111827", border: "1px solid #2a2f36",
-                  borderRadius: 12, padding: "8px 10px", color: "#9ca3af", fontSize: 14
-                }}>
+                <div style={{ background: "#111827", border: "1px solid #2a2f36", borderRadius: 12, padding: "8px 10px", color: "#9ca3af", fontSize: 14 }}>
                   Thinking…
                 </div>
               </div>
@@ -335,16 +354,14 @@ function VyzenChat() {
             <div ref={endRef} />
           </div>
 
-          {/* Composer */}
-          <form onSubmit={sendMessage} style={{ display: "flex", gap: 8, padding: 10, borderTop: "1px solid #1f2937" }}>
+          <form onSubmit={handleSubmit} style={{ display: "flex", gap: 8, padding: 10, borderTop: "1px solid #1f2937" }}>
             <input
               value={input}
               onChange={e => setInput(e.target.value)}
               placeholder="Ask Vyzen anything…"
               style={{
                 flex: 1, background: "#0b0d10", border: "1px solid #2a2f36",
-                color: "#e5e7eb", borderRadius: 10, padding: "10px 12px",
-                outline: "none"
+                color: "#e5e7eb", borderRadius: 10, padding: "10px 12px", outline: "none"
               }}
             />
             <button
@@ -363,7 +380,7 @@ function VyzenChat() {
       )}
     </>
   );
-}
+});
 
 
 /* ---------- Page ---------- */
@@ -594,32 +611,53 @@ export default function VyzenAI() {
           </button>
 
           {task && (
-            <div
-              key={task}
-              style={{
-                whiteSpace: "pre-wrap",
-                marginTop: 14,
-                padding: 16,
-                background: "#0b0c10",
-                border: "1px dashed #2b2f36",
-                borderRadius: 8,
-                maxWidth: 720,
-                marginLeft: "auto",
-                marginRight: "auto",
-                color: "#e8eaed",
-                fontSize: 16,
-                textAlign: "left",
-                animation: "vyzen-fade-in 320ms ease-out both",
-              }}
-            >
-              {task}
-            </div>
-          )}
+  <div
+    style={{
+      marginTop: 14,
+      padding: 16,
+      background: "#0b0c10",
+      border: "1px dashed #2b2f36",
+      borderRadius: 8,
+      maxWidth: 720,
+      marginLeft: "auto",
+      marginRight: "auto",
+      color: "#e8eaed",
+      fontSize: 16,
+      textAlign: "left",
+      animation: "vyzen-fade-in 320ms ease-out both"
+    }}
+  >
+    <div style={{ fontWeight: 600, marginBottom: 8, color: "#9aa0a6" }}>Suggested actions</div>
+    <ol style={{ paddingLeft: 18, margin: 0, display: "grid", gap: 8 }}>
+      {parseTasks(task).map((item, idx) => (
+        <li key={idx} style={{ lineHeight: 1.6 }}>
+          <button
+            onClick={() => handleTaskClick(item)}
+            style={{
+              all: "unset",
+              cursor: "pointer",
+              color: "#e5e7eb",
+              borderBottom: "1px dashed rgba(229,231,235,0.35)"
+            }}
+            title="Open Vyzen chat and execute this"
+          >
+            {item}
+          </button>
+        </li>
+      ))}
+    </ol>
+    <div style={{ marginTop: 10, fontSize: 12, color: "#9aa0a6" }}>
+      Tip: Click any step to open Vyzen and get guided execution.
+    </div>
+  </div>
+)}
+
         </>
       )}
 
       {error && <p style={{ color: "#f66", marginTop: 12 }}>{error}</p>}
-<VyzenChat />
+<VyzenChat ref={chatRef} />
+
 
     </main>
   );
