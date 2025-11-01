@@ -1,8 +1,10 @@
 // app/api/generate-task/route.js
 export const dynamic = "force-dynamic";
 
-const BACKEND_URL = (process.env.BACKEND_URL || "").replace(/\/+$/, "");
-const VYZEN_KEY   = process.env.VYZEN_BACKEND_KEY || "";
+// add a fallback so it works even if env var is missing
+const BACKEND_URL = (process.env.BACKEND_URL || "https://backendtask.ngrok.app").replace(/\/+$/, "");
+const VYZEN_KEY   = process.env.VYZEN_BACKEND_KEY || "dev-very-secret-key";
+
 
 function resp(status, data) {
   return new Response(JSON.stringify(data), {
