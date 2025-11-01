@@ -1,8 +1,8 @@
-export const dynamic = "force-dynamic"; // avoid caching
+// app/api/generate-task/route.js
+export const dynamic = "force-dynamic";
 
-// 🔌 Direct backend URL (no trailing slash)
-const BACKEND_URL = "https://backendtask.ngrok.app";
-const VYZEN_KEY = process.env.VYZEN_BACKEND_KEY ?? "";
+const BACKEND_URL = (process.env.BACKEND_URL || "").replace(/\/+$/, "");
+const VYZEN_KEY   = process.env.VYZEN_BACKEND_KEY || "";
 
 function resp(status, data) {
   return new Response(JSON.stringify(data), {
@@ -15,6 +15,7 @@ export async function POST(req) {
   try {
     const { caption } = await req.json().catch(() => ({}));
     if (!caption) return resp(400, { error: "Missing caption" });
+    if (!BACKEND_URL) return resp(500, { error: "BACKEND_URL not set" });
 
     const r = await fetch(`${BACKEND_URL}/gen_task`, {
       method: "POST",
@@ -26,15 +27,13 @@ export async function POST(req) {
       cache: "no-store",
     });
 
-    const txt = await r.text();
+    const text = await r.text();
     let data;
-    try {
-      data = JSON.parse(txt);
-    } catch {
-      return resp(502, { error: "Backend returned non-JSON", detail: txt.slice(0, 400) });
+    try { data = JSON.parse(text); } catch {
+      return resp(502, { error: "Backend returned non-JSON", detail: text.slice(0, 400) });
     }
-
     if (!r.ok) return resp(r.status, { error: data.detail || "Backend error" });
+
     return resp(200, { task: data.task });
   } catch (e) {
     return resp(500, { error: String(e.message || e) });
