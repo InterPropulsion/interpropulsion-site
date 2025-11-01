@@ -239,8 +239,9 @@ function LoadingBar({ active }) {
     </div>
   );
 }
+const chatRef = React.createRef();
 const VyzenChat = React.forwardRef(function VyzenChat(_props, ref) {
-  const chatRef = React.useRef(null);
+  
 
   const [open, setOpen] = React.useState(false);
   const [input, setInput] = React.useState("");
