@@ -1,4 +1,5 @@
 "use client";
+
 import React, { useState, useEffect, useRef } from "react";
 // --- Simple client TTS (Web Speech API) ---
 function useTTS({ rate = 0.95, pitch = 0.8, voiceQuery = /male|en.*(us)?/i } = {}) {
@@ -223,6 +224,147 @@ function LoadingBar({ active }) {
     </div>
   );
 }
+function VyzenChat() {
+  const [open, setOpen] = React.useState(false);
+  const [input, setInput] = React.useState("");
+  const [busy, setBusy] = React.useState(false);
+  const [messages, setMessages] = React.useState([
+    { role: "assistant", content: "Hi! I’m Vyzen. How can I help today?" }
+  ]);
+  const endRef = React.useRef(null);
+
+  React.useEffect(() => {
+    endRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages, open]);
+
+  async function sendMessage(e) {
+    e?.preventDefault?.();
+    const text = input.trim();
+    if (!text || busy) return;
+    setInput("");
+    const next = [...messages, { role: "user", content: text }];
+    setMessages(next);
+    setBusy(true);
+    try {
+      const r = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ messages: next }),
+      });
+      const data = await r.json();
+      if (!r.ok) throw new Error(data.error || "Chat error");
+      setMessages(m => [...m, { role: "assistant", content: data.reply }]);
+    } catch (err) {
+      setMessages(m => [...m, { role: "assistant", content: `(error) ${String(err.message || err)}` }]);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      {/* Toggle button */}
+      <button
+        onClick={() => setOpen(o => !o)}
+        style={{
+          position: "fixed", right: 20, bottom: 20, zIndex: 50,
+          background: "#1a73e8", color: "#fff", border: "none",
+          borderRadius: 999, padding: "12px 16px", boxShadow: "0 8px 24px rgba(0,0,0,0.35)",
+          fontWeight: 600, cursor: "pointer"
+        }}
+      >
+        {open ? "Close Vyzen" : "Chat with Vyzen"}
+      </button>
+
+      {/* Drawer */}
+      {open && (
+        <div
+          style={{
+            position: "fixed", right: 20, bottom: 80, zIndex: 40,
+            width: 360, maxHeight: "70vh",
+            display: "flex", flexDirection: "column",
+            background: "#0d0f12", border: "1px solid #1f2937",
+            borderRadius: 14, overflow: "hidden",
+            boxShadow: "0 16px 48px rgba(0,0,0,0.45)"
+          }}
+        >
+          {/* Header */}
+          <div style={{ padding: "12px 14px", borderBottom: "1px solid #1f2937", display: "flex", alignItems: "center", gap: 8 }}>
+            <div style={{ width: 10, height: 10, background: "#22c55e", borderRadius: 999 }} />
+            <div style={{ fontWeight: 700 }}>Vyzen Assistant</div>
+            <div style={{ marginLeft: "auto", opacity: 0.7, fontSize: 12 }}>Llama 3.x</div>
+          </div>
+
+          {/* Messages */}
+          <div style={{ padding: 12, overflowY: "auto", flex: 1 }}>
+            {messages.map((m, i) => (
+              <div
+                key={i}
+                style={{
+                  margin: "8px 0",
+                  display: "flex",
+                  justifyContent: m.role === "user" ? "flex-end" : "flex-start"
+                }}
+              >
+                <div
+                  style={{
+                    maxWidth: "80%",
+                    whiteSpace: "pre-wrap",
+                    background: m.role === "user" ? "#1f2937" : "#111827",
+                    border: "1px solid #2a2f36",
+                    borderRadius: 12,
+                    padding: "8px 10px",
+                    color: "#e5e7eb",
+                    fontSize: 14,
+                  }}
+                >
+                  {m.content}
+                </div>
+              </div>
+            ))}
+            {busy && (
+              <div style={{ margin: "8px 0", display: "flex" }}>
+                <div style={{
+                  background: "#111827", border: "1px solid #2a2f36",
+                  borderRadius: 12, padding: "8px 10px", color: "#9ca3af", fontSize: 14
+                }}>
+                  Thinking…
+                </div>
+              </div>
+            )}
+            <div ref={endRef} />
+          </div>
+
+          {/* Composer */}
+          <form onSubmit={sendMessage} style={{ display: "flex", gap: 8, padding: 10, borderTop: "1px solid #1f2937" }}>
+            <input
+              value={input}
+              onChange={e => setInput(e.target.value)}
+              placeholder="Ask Vyzen anything…"
+              style={{
+                flex: 1, background: "#0b0d10", border: "1px solid #2a2f36",
+                color: "#e5e7eb", borderRadius: 10, padding: "10px 12px",
+                outline: "none"
+              }}
+            />
+            <button
+              type="submit"
+              disabled={busy || !input.trim()}
+              style={{
+                background: busy ? "#334155" : "#1a73e8",
+                color: "#fff", border: "none", borderRadius: 10,
+                padding: "10px 14px", fontWeight: 600, cursor: busy ? "not-allowed" : "pointer"
+              }}
+            >
+              Send
+            </button>
+          </form>
+        </div>
+      )}
+    </>
+  );
+}
+
 
 /* ---------- Page ---------- */
 export default function VyzenAI() {
@@ -307,6 +449,7 @@ export default function VyzenAI() {
 
   return (
     <main
+    
       style={{
         minHeight: "100vh",
         background: "#050505",
@@ -356,6 +499,7 @@ export default function VyzenAI() {
           }
         }
       `}</style>
+      
 
       <h1 style={{ fontFamily: "'Pacifico', cursive", fontSize: 44, marginBottom: 6 }}>
         Vyzen{" "}
@@ -475,6 +619,8 @@ export default function VyzenAI() {
       )}
 
       {error && <p style={{ color: "#f66", marginTop: 12 }}>{error}</p>}
+<VyzenChat />
+
     </main>
   );
 }
