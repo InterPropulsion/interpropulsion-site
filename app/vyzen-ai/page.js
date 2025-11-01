@@ -41,6 +41,21 @@ function useTTS({ rate = 0.95, pitch = 0.8, voiceQuery = /male|en.*(us)?/i } = {
   return { enabled, setEnabled, speak, stop, voice };
 }
 
+async function downscaleToWebP(file, maxSide = 1280, quality = 0.85) {
+  const bitmap = await createImageBitmap(file);
+  const { width, height } = bitmap;
+  const scale = Math.min(1, maxSide / Math.max(width, height));
+  const w = Math.max(1, Math.round(width * scale));
+  const h = Math.max(1, Math.round(height * scale));
+
+  const canvas = document.createElement("canvas");
+  canvas.width = w; canvas.height = h;
+  const ctx = canvas.getContext("2d");
+  ctx.drawImage(bitmap, 0, 0, w, h);
+
+  const blob = await new Promise(res => canvas.toBlob(res, "image/webp", quality));
+  return new File([blob], (file.name || "image") + ".webp", { type: "image/webp" });
+}
 
 /* ---------- Health check ---------- */
 function useBackendHealth() {
@@ -219,7 +234,7 @@ export default function VyzenAI() {
 
   // task generation
   const [task, setTask] = useState("");
-  const [taskLoading, setTaskLoading] = useState(false);
+  const [taskLoading, setTaskLoading] = useState(false);                
   const { enabled: ttsOn, setEnabled: setTtsOn, speak, stop } = useTTS({
     rate: 0.92, pitch: 0.75, voiceQuery: /baritone|male|en.*us/i
   });
@@ -250,7 +265,9 @@ export default function VyzenAI() {
     setTask("");
     try {
       const fd = new FormData();
-      fd.append("file", file);
+      const small = await downscaleToWebP(file, 1280, 0.85);
+      fd.append("file", small);
+
       const res = await fetch("/api/analyze", { method: "POST", body: fd });
       const text = await res.text();
       let data;
