@@ -1,18 +1,17 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
-// --- Simple client TTS (Web Speech API) ---
+
+/* ---------- Simple client TTS (Web Speech API) ---------- */
 function useTTS({ rate = 0.95, pitch = 0.8, voiceQuery = /male|en.*(us)?/i } = {}) {
   const synthRef = React.useRef(null);
   const [enabled, setEnabled] = React.useState(true);
   const [voice, setVoice] = React.useState(null);
-  const [maxPayload, setMaxPayload] = useState(null);
 
   React.useEffect(() => {
     synthRef.current = window.speechSynthesis;
     const assign = () => {
       const voices = synthRef.current?.getVoices?.() || [];
-      // try to pick a deeper male English voice
       const v =
         voices.find(v => voiceQuery.test(`${v.name} ${v.lang}`)) ||
         voices.find(v => /en/i.test(v.lang)) ||
@@ -21,7 +20,6 @@ function useTTS({ rate = 0.95, pitch = 0.8, voiceQuery = /male|en.*(us)?/i } = {
       setVoice(v);
     };
     assign();
-    // voices load asynchronously in some browsers
     if (window.speechSynthesis) {
       window.speechSynthesis.onvoiceschanged = assign;
     }
@@ -29,12 +27,11 @@ function useTTS({ rate = 0.95, pitch = 0.8, voiceQuery = /male|en.*(us)?/i } = {
 
   const speak = React.useCallback((text) => {
     if (!enabled || !text || !window.speechSynthesis) return;
-    // cancel any previous utterances
     window.speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
     if (voice) u.voice = voice;
-    u.rate = rate;   // < 1.0 deeper & slower
-    u.pitch = pitch; // < 1.0 deeper tone
+    u.rate = rate;
+    u.pitch = pitch;
     u.volume = 1.0;
     window.speechSynthesis.speak(u);
   }, [enabled, rate, pitch, voice]);
@@ -177,8 +174,12 @@ function Starfield({ count = 150, speed = 0.05 }) {
     />
   );
 }
+
+/* ---------- Chat ref BEFORE handlers ---------- */
+const chatRef = React.createRef();
+
+/* ---------- Helpers ---------- */
 function parseTasks(taskText) {
-  // Splits numbered or bulleted lists into clean items
   return (taskText || "")
     .split(/\r?\n+/)
     .map(s => s.replace(/^\s*(?:[-*•]|\d+[.)-])\s*/, "").trim())
@@ -187,11 +188,9 @@ function parseTasks(taskText) {
 
 function handleTaskClick(item) {
   if (!chatRef.current) return;
-  // Seed the chat with a “do this task” instruction
   const prompt = `Help me accomplish this step end-to-end:\n\n"${item}"\n\nAsk me the minimal questions you need, then give step-by-step actions.`;
   chatRef.current.openWithPrompt(prompt);
 }
-
 
 /* ---------- Top loading bar ---------- */
 function LoadingBar({ active }) {
@@ -201,8 +200,7 @@ function LoadingBar({ active }) {
     if (active) {
       setW(0);
       tick = setInterval(
-        () =>
-          setW((p) => (p < 90 ? Math.min(90, p + 8 + Math.random() * 6) : p)),
+        () => setW(p => (p < 90 ? Math.min(90, p + 8 + Math.random() * 6) : p)),
         180
       );
     } else {
@@ -217,21 +215,13 @@ function LoadingBar({ active }) {
   return (
     <div
       style={{
-        position: "fixed",
-        top: 0,
-        left: 0,
-        right: 0,
-        height: 3,
-        background: "transparent",
-        zIndex: 9999,
-        pointerEvents: "none",
+        position: "fixed", top: 0, left: 0, right: 0, height: 3,
+        background: "transparent", zIndex: 9999, pointerEvents: "none",
       }}
     >
       <div
         style={{
-          height: "100%",
-          width: `${w}%`,
-          background: "#1a73e8",
+          height: "100%", width: `${w}%`, background: "#1a73e8",
           transition: "width 180ms ease",
           boxShadow: w > 0 ? "0 0 8px rgba(26,115,232,0.6)" : "none",
           opacity: w === 0 ? 0 : 1,
@@ -240,10 +230,8 @@ function LoadingBar({ active }) {
     </div>
   );
 }
-const chatRef = React.createRef();
-const VyzenChat = React.forwardRef(function VyzenChat(_props, ref) {
-  
 
+const VyzenChat = React.forwardRef(function VyzenChat(_props, ref) {
   const [open, setOpen] = React.useState(false);
   const [input, setInput] = React.useState("");
   const [busy, setBusy] = React.useState(false);
@@ -284,7 +272,6 @@ const VyzenChat = React.forwardRef(function VyzenChat(_props, ref) {
     await sendMessages(next);
   }
 
-  // Expose: open chat and immediately send a prompt
   React.useImperativeHandle(ref, () => ({
     async openWithPrompt(prompt) {
       setOpen(true);
@@ -384,38 +371,42 @@ const VyzenChat = React.forwardRef(function VyzenChat(_props, ref) {
   );
 });
 
-
 /* ---------- Page ---------- */
 export default function VyzenAI() {
   const [caption, setCaption] = useState("");
-    const [file, setFile] = useState(null);
+  const [file, setFile] = useState(null);
   const [loading, setLoading] = useState(false);
-  
   const [error, setError] = useState("");
 
   // task generation
   const [task, setTask] = useState("");
-  const [taskLoading, setTaskLoading] = useState(false);                
+  const [taskLoading, setTaskLoading] = useState(false);
+
+  // MAX payload (headline, bullets, svg, depth, etc.)
+  const [maxPayload, setMaxPayload] = useState(null);
+
   const { enabled: ttsOn, setEnabled: setTtsOn, speak, stop } = useTTS({
     rate: 0.92, pitch: 0.75, voiceQuery: /baritone|male|en.*us/i
   });
+
   React.useEffect(() => {
     speak("Hello user, select an image you want to know about.");
   }, [speak]);
+
   React.useEffect(() => {
     if (caption) speak(caption);
   }, [caption, speak]);
-   React.useEffect(() => {
+
+  React.useEffect(() => {
     if (task) speak(task);
   }, [task, speak]);
-
-
 
   function onFileChange(e) {
     setFile(e.target.files?.[0] || null);
     setCaption("");
     setTask("");
     setError("");
+    setMaxPayload(null);
   }
 
   async function handleAnalyze() {
@@ -424,6 +415,7 @@ export default function VyzenAI() {
     setError("");
     setCaption("");
     setTask("");
+    setMaxPayload(null);
     try {
       const fd = new FormData();
       const small = await downscaleToWebP(file, 1280, 0.85);
@@ -445,33 +437,30 @@ export default function VyzenAI() {
       setLoading(false);
     }
   }
+
   async function handleAnalyzeMax() {
-  if (!file) return alert("Pick an image first.");
-  setLoading(true); setError("");
-  try {
-    const fd = new FormData();
-    const small = await downscaleToWebP(file, 1280, 0.85);
-    fd.append("file", small);
+    if (!file) return alert("Pick an image first.");
+    setLoading(true);
+    setError("");
+    try {
+      const fd = new FormData();
+      const small = await downscaleToWebP(file, 1280, 0.85);
+      fd.append("file", small);
 
-    const res = await fetch("/api/max-analyze", { method: "POST", body: fd });
-    const text = await res.text();
-    const data = JSON.parse(text);
-   
+      const res = await fetch("/api/max-analyze", { method: "POST", body: fd });
+      const text = await res.text();
+      const data = JSON.parse(text);
 
-
-    if (!res.ok) throw new Error(data.detail || "Server error");
-    // store however you like:
-    setCaption(data.headline || "(no headline)");
-    setTask( (data.affordances || []).map((a,i)=>`${i+1}. ${a}`).join("\n") );
-    // you can render data.layout_svg via dangerouslySetInnerHTML
-    setMaxPayload(data);
-  } catch (e) {
-    setError(String(e.message || e));
-  } finally {
-    setLoading(false);
+      if (!res.ok) throw new Error(data.detail || "Server error");
+      setCaption(data.headline || "(no headline)");
+      setTask((data.affordances || []).map((a, i) => `${i + 1}. ${a}`).join("\n"));
+      setMaxPayload(data);
+    } catch (e) {
+      setError(String(e.message || e));
+    } finally {
+      setLoading(false);
+    }
   }
-}
-
 
   async function handleGenerateTask() {
     if (!caption) return;
@@ -495,7 +484,6 @@ export default function VyzenAI() {
 
   return (
     <main
-    
       style={{
         minHeight: "100vh",
         background: "#050505",
@@ -512,40 +500,17 @@ export default function VyzenAI() {
 
       <style jsx global>{`
         @keyframes vyzen-fade-in {
-          from {
-            opacity: 0;
-            transform: translateY(6px);
-          }
-          to {
-            opacity: 1;
-            transform: translateY(0);
-          }
+          from { opacity: 0; transform: translateY(6px); }
+          to { opacity: 1; transform: translateY(0); }
         }
         @keyframes vyzen-pulse {
-          0% {
-            box-shadow: 0 0 0 rgba(26, 115, 232, 0);
-            border-color: #222;
-          }
-          35% {
-            box-shadow: 0 0 24px rgba(26, 115, 232, 0.35);
-            border-color: rgba(26, 115, 232, 0.55);
-          }
-          70% {
-            box-shadow: 0 0 12px rgba(26, 115, 232, 0.18);
-            border-color: rgba(26, 115, 232, 0.35);
-          }
-          100% {
-            box-shadow: 0 0 0 rgba(26, 115, 232, 0);
-            border-color: #222;
-          }
+          0% { box-shadow: 0 0 0 rgba(26,115,232,0); border-color: #222; }
+          35% { box-shadow: 0 0 24px rgba(26,115,232,0.35); border-color: rgba(26,115,232,0.55); }
+          70% { box-shadow: 0 0 12px rgba(26,115,232,0.18); border-color: rgba(26,115,232,0.35); }
+          100% { box-shadow: 0 0 0 rgba(26,115,232,0); border-color: #222; }
         }
-        @keyframes vyzen-spin {
-          to {
-            transform: rotate(360deg);
-          }
-        }
+        @keyframes vyzen-spin { to { transform: rotate(360deg); } }
       `}</style>
-      
 
       <h1 style={{ fontFamily: "'Pacifico', cursive", fontSize: 44, marginBottom: 6 }}>
         Vyzen{" "}
@@ -581,26 +546,22 @@ export default function VyzenAI() {
         {loading && (
           <span
             style={{
-              width: 14,
-              height: 14,
-              borderRadius: "50%",
-              border: "2px solid rgba(255,255,255,0.3)",
-              borderTopColor: "#fff",
-              display: "inline-block",
-              animation: "vyzen-spin 0.8s linear infinite",
+              width: 14, height: 14, borderRadius: "50%",
+              border: "2px solid rgba(255,255,255,0.3)", borderTopColor: "#fff",
+              display: "inline-block", animation: "vyzen-spin 0.8s linear infinite",
             }}
           />
         )}
         {loading ? "Analyzing..." : "Analyze Image"}
       </button>
-      <button
-  onClick={handleAnalyzeMax}
-  disabled={loading || !file}
-  style={{ marginLeft: 8, padding: "10px 16px", background:"#0b0d10", color:"#fff", border:"1px solid #333", borderRadius:8 }}
->
-  Analyze (MAX)
-</button>
 
+      <button
+        onClick={handleAnalyzeMax}
+        disabled={loading || !file}
+        style={{ marginLeft: 8, padding: "10px 16px", background:"#0b0d10", color:"#fff", border:"1px solid #333", borderRadius:8 }}
+      >
+        Analyze (MAX)
+      </button>
 
       {/* Caption card */}
       {caption && (
@@ -627,7 +588,6 @@ export default function VyzenAI() {
           </div>
         </div>
       )}
-      
 
       {/* Generate task + output */}
       {caption && (
@@ -649,58 +609,100 @@ export default function VyzenAI() {
           </button>
 
           {task && (
-  <div
-    style={{
-      marginTop: 14,
-      padding: 16,
-      background: "#0b0c10",
-      border: "1px dashed #2b2f36",
-      borderRadius: 8,
-      maxWidth: 720,
-      marginLeft: "auto",
-      marginRight: "auto",
-      color: "#e8eaed",
-      fontSize: 16,
-      textAlign: "left",
-      animation: "vyzen-fade-in 320ms ease-out both"
-    }}
-  >
-    <div style={{ fontWeight: 600, marginBottom: 8, color: "#9aa0a6" }}>Suggested actions</div>
-    <ol style={{ paddingLeft: 18, margin: 0, display: "grid", gap: 8 }}>
-      {parseTasks(task).map((item, idx) => (
-        <li key={idx} style={{ lineHeight: 1.6 }}>
-          <button
-            onClick={() => handleTaskClick(item)}
-            style={{
-              all: "unset",
-              cursor: "pointer",
-              color: "#e5e7eb",
-              borderBottom: "1px dashed rgba(229,231,235,0.35)"
-            }}
-            title="Open Vyzen chat and execute this"
-          >
-            {item}
-          </button>
-        </li>
-      ))}
-    </ol>
-    <div style={{ marginTop: 10, fontSize: 12, color: "#9aa0a6" }}>
-      Tip: Click any step to open Vyzen and get guided execution.
-    </div>
-  </div>
-)}
-
+            <div
+              style={{
+                marginTop: 14,
+                padding: 16,
+                background: "#0b0c10",
+                border: "1px dashed #2b2f36",
+                borderRadius: 8,
+                maxWidth: 720,
+                marginLeft: "auto",
+                marginRight: "auto",
+                color: "#e8eaed",
+                fontSize: 16,
+                textAlign: "left",
+                animation: "vyzen-fade-in 320ms ease-out both"
+              }}
+            >
+              <div style={{ fontWeight: 600, marginBottom: 8, color: "#9aa0a6" }}>Suggested actions</div>
+              <ol style={{ paddingLeft: 18, margin: 0, display: "grid", gap: 8 }}>
+                {parseTasks(task).map((item, idx) => (
+                  <li key={idx} style={{ lineHeight: 1.6 }}>
+                    <button
+                      onClick={() => handleTaskClick(item)}
+                      style={{
+                        all: "unset",
+                        cursor: "pointer",
+                        color: "#e5e7eb",
+                        borderBottom: "1px dashed rgba(229,231,235,0.35)"
+                      }}
+                      title="Open Vyzen chat and execute this"
+                    >
+                      {item}
+                    </button>
+                  </li>
+                ))}
+              </ol>
+              <div style={{ marginTop: 10, fontSize: 12, color: "#9aa0a6" }}>
+                Tip: Click any step to open Vyzen and get guided execution.
+              </div>
+            </div>
+          )}
         </>
+      )}
+
+      {/* MAX payload renders */}
+      {maxPayload?.summary && (
+        <div style={{
+          marginTop: 18,
+          padding: 16,
+          background: "#0b0c10",
+          border: "1px solid #222",
+          borderRadius: 10,
+          maxWidth: 720,
+          marginLeft: "auto",
+          marginRight: "auto",
+          textAlign: "left",
+          animation: "vyzen-fade-in 320ms ease-out both"
+        }}>
+          <div style={{ fontWeight: 600, marginBottom: 6, color: "#9aa0a6" }}>MAX Summary</div>
+          <div style={{ color: "#e5e7eb" }}>{maxPayload.summary}</div>
+          {Array.isArray(maxPayload.bullets) && maxPayload.bullets.length > 0 && (
+            <ul style={{ marginTop: 8, paddingLeft: 18 }}>
+              {maxPayload.bullets.map((b, i) => <li key={i}>{b}</li>)}
+            </ul>
+          )}
+        </div>
+      )}
+
+      {maxPayload?.layout_svg && (
+        <div
+          style={{
+            marginTop: 20,
+            border: "1px solid #222",
+            borderRadius: 10,
+            overflow: "hidden",
+            background: "#0a0a0a",
+            maxWidth: 720,
+            marginLeft: "auto",
+            marginRight: "auto"
+          }}
+          dangerouslySetInnerHTML={{ __html: maxPayload.layout_svg }}
+        />
+      )}
+
+      {maxPayload?.depth_preview && (
+        <img
+          src={maxPayload.depth_preview}
+          alt="depth"
+          style={{ marginTop: 12, maxWidth: 720, width: "100%", borderRadius: 8 }}
+        />
       )}
 
       {error && <p style={{ color: "#f66", marginTop: 12 }}>{error}</p>}
 
-
-<VyzenChat ref={chatRef} />
-
-
-
-
+      <VyzenChat ref={chatRef} />
     </main>
   );
 }
