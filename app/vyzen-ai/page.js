@@ -2,6 +2,8 @@
 
 import React, { useState, useEffect, useRef } from "react";
 
+import Image from "next/image";
+
 /* ---------- Simple client TTS (Web Speech API) ---------- */
 function useTTS({ rate = 0.95, pitch = 0.8, voiceQuery = /male|en.*(us)?/i } = {}) {
   const synthRef = React.useRef(null);
@@ -512,15 +514,34 @@ export default function VyzenAI() {
         @keyframes vyzen-spin { to { transform: rotate(360deg); } }
       `}</style>
 
-      <h1 style={{ fontFamily: "'Pacifico', cursive", fontSize: 44, marginBottom: 6 }}>
-        Vyzen{" "}
-        <span style={{ fontFamily: "Orbitron, sans-serif", color: "#1a73e8", fontWeight: 700 }}>
-          AI
-        </span>
-      </h1>
-      <p style={{ color: "#aaa", marginBottom: 10 }}>
-        Visualize your image — Load your file to get the textual meaning.
-      </p>
+      {/* Accessible brand heading (screen readers/SEO) */}
+<h1 style={{
+  position: "absolute",
+  width: 1, height: 1, padding: 0, margin: -1, overflow: "hidden",
+  clip: "rect(0,0,0,0)", whiteSpace: "nowrap", border: 0
+}}>
+  Vyzen AI
+</h1>
+
+{/* Logo */}
+<div style={{ display: "flex", justifyContent: "center", marginBottom: 8 }}>
+  <Image
+    src="/brand/vyzen-logo.png"
+    alt="Vyzen"
+    width={320}        // adjust as you like
+    height={112}       // keep aspect ratio roughly correct
+    priority
+    style={{
+      height: "auto",
+      filter: "drop-shadow(0 0 24px rgba(255,255,255,0.08))",
+    }}
+  />
+</div>
+
+<p style={{ color: "#aaa", marginBottom: 10 }}>
+  Visualize your image — Load your file to get the textual meaning.
+</p>
+
       <OnlineBadge />
 
       <div style={{ marginTop: 20 }}>
