@@ -363,23 +363,32 @@ export default function VyzenAI() {
     finally { setLoading(false); }
   }
 
-  async function handleAnalyzeMax() {
-    if (!file) return alert("Pick an image first.");
-    setLoading(true); setError("");
-    try {
-      const fd = new FormData();
-      const small = await downscaleToWebP(file, 1280, 0.85);
-      fd.append("file", small);
-      const res = await fetch("/api/max-analyze", { method: "POST", body: fd });
-      const text = await res.text();
-      const data = JSON.parse(text);
-      if (!res.ok) throw new Error(data.detail || "Server error");
-      setCaption(data.headline || "(no headline)");
-      setTask((data.affordances || []).map((a,i)=>`${i+1}. ${a}`).join("\n"));
-      setMaxPayload(data);
-    } catch (e) { setError(String(e.message || e)); }
-    finally { setLoading(false); }
+ async function handleAnalyzeMax() {
+  if (!file) return alert("Pick an image first.");
+  setLoading(true); setError("");
+  try {
+    const fd = new FormData();
+    const small = await downscaleToWebP(file, 1280, 0.85);
+    fd.append("file", small);
+
+    const res = await fetch("/api/max-analyze", { method: "POST", body: fd });
+    const text = await res.text();
+    const data = JSON.parse(text);
+
+    if (!res.ok) throw new Error(data.detail || "Server error");
+
+    // 👇 prefer the fused caption
+    setCaption(data.caption || data.headline || "(no caption)");
+
+    setTask((data.affordances || []).map((a,i)=>`${i+1}. ${a}`).join("\n"));
+    setMaxPayload(data);
+  } catch (e) {
+    setError(String(e.message || e));
+  } finally {
+    setLoading(false);
   }
+}
+
 
   async function handleGenerateTask() {
     if (!caption) return;
