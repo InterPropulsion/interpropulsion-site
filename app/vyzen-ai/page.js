@@ -48,6 +48,13 @@ async function downscaleToWebP(file, maxSide = 1280, quality = 0.85) {
   return new File([blob], (file.name || "image") + ".webp", { type: "image/webp" });
 }
 
+function parseTasks(taskText) {
+  return (taskText || "")
+    .split(/\r?\n+/)
+    .map(s => s.replace(/^\s*(?:[-*•]|\d+[.)-])\s*/, "").trim())
+    .filter(Boolean);
+}
+
 /* ---------- health ---------- */
 function useBackendHealth() {
   const [state, setState] = useState({ ok: false, loading: true });
@@ -130,7 +137,7 @@ function TopBrandBar({ loadingActive, heightPx = 112 }) {
       background:"linear-gradient(90deg,#0A0F14 0%,#0D1117 30%,#0D1117 70%,#0A0F14 100%)",
       borderBottom:"1px solid rgba(255,255,255,0.06)", boxShadow:"0 12px 40px rgba(0,0,0,0.45)"
     }}>
-      {/* accent strip sits BELOW the LoadingBar (which is at top:0) */}
+      {/* decorative accent strip */}
       <div style={{
         position:"absolute", top:3, left:0, right:0, height:3,
         background:"linear-gradient(90deg,#1a73e8 0%,#3aaaff 35%,#1a73e8 65%,#3aaaff 100%)",
@@ -151,7 +158,7 @@ function TopBrandBar({ loadingActive, heightPx = 112 }) {
   );
 }
 
-/* ---------- loading bar (real progress) ---------- */
+/* ---------- loading bar (progress) ---------- */
 function LoadingBar({ active }) {
   const [w, setW] = useState(0);
   useEffect(() => {
@@ -263,7 +270,7 @@ const VyzenChat = React.forwardRef(function VyzenChat(_props, ref) {
           <div style={{ padding: "12px 14px", borderBottom: "1px solid #1f2937", display: "flex", alignItems: "center", gap: 8 }}>
             <div style={{ width: 10, height: 10, background: "#22c55e", borderRadius: 999 }} />
             <div style={{ fontWeight: 700 }}>Vyzen Assistant</div>
-            <div style={{ marginLeft: "auto", opacity: 0.7, fontSize: 12 }}>Llama 3.x</div>
+            <div style={{ marginLeft: "auto", opacity: 0.7, fontSize: 12 }}>Llama 3.1</div>
           </div>
 
           <div style={{ padding: 12, overflowY: "auto", flex: 1 }}>
@@ -328,6 +335,7 @@ export default function VyzenAI() {
   const [taskLoading, setTaskLoading] = useState(false);
   const [maxPayload, setMaxPayload] = useState(null);
 
+  const chatRef = useRef(null);
   const { speak } = useTTS({ rate: 0.92, pitch: 0.75, voiceQuery: /baritone|male|en.*us/i });
 
   useEffect(() => { speak("Hello user, select an image you want to know about."); }, [speak]);
@@ -389,10 +397,14 @@ export default function VyzenAI() {
     finally { setTaskLoading(false); }
   }
 
-  const loadingActive = loading || taskLoading;
+  function handleTaskClick(item) {
+    if (!chatRef.current) return;
+    const prompt = `Help me accomplish this step end-to-end:\n\n"${item}"\n\nAsk me the minimal questions you need, then give step-by-step actions.`;
+    chatRef.current.openWithPrompt(prompt);
+  }
 
-  /* Change this single value to control the bar height */
-  const BRAND_BAR_H = 80;
+  const loadingActive = loading || taskLoading;
+  const BRAND_BAR_H = 60; // << change this to adjust top bar height
 
   return (
     <main style={{
@@ -479,12 +491,28 @@ export default function VyzenAI() {
             }}>
               <div style={{ fontWeight:600, marginBottom:8, color:"#9aa0a6" }}>Suggested actions</div>
               <ol style={{ paddingLeft:18, margin:0, display:"grid", gap:8 }}>
-                {(task || "").split(/\r?\n+/).filter(Boolean).map((item, idx) => (
+                {parseTasks(task).map((item, idx) => (
                   <li key={idx} style={{ lineHeight:1.6 }}>
-                    <span style={{ color:"#e5e7eb" }}>{item.replace(/^\s*(?:[-*•]|\d+[.)-])\s*/, "")}</span>
+                    <button
+                      onClick={() => handleTaskClick(item)}
+                      style={{
+                        all:"unset",
+                        cursor:"pointer",
+                        color:"#8ab4f8",
+                        borderBottom:"1px dashed rgba(138,180,248,0.5)"
+                      }}
+                      title="Open Vyzen (Llama 3.1) to execute this step"
+                      onMouseEnter={e => e.currentTarget.style.color = "#bcd3ff"}
+                      onMouseLeave={e => e.currentTarget.style.color = "#8ab4f8"}
+                    >
+                      {item}
+                    </button>
                   </li>
                 ))}
               </ol>
+              <div style={{ marginTop:10, fontSize:12, color:"#9aa0a6" }}>
+                Tip: Click any action to open <strong>Vyzen</strong> (Llama&nbsp;3.1) pre-filled with that step, and get guided execution.
+              </div>
             </div>
           )}
         </>
@@ -521,8 +549,8 @@ export default function VyzenAI() {
 
       {error && <p style={{ color:"#f66", marginTop:12 }}>{error}</p>}
 
-      {/* Chat button + panel */}
-      <VyzenChat />
+      {/* Chat (needed for Suggested actions to open prompts) */}
+      <VyzenChat ref={chatRef} />
 
       <style jsx global>{`
         @keyframes vyzen-fade-in { from { opacity:0; transform: translateY(6px); } to { opacity:1; transform:none; } }
