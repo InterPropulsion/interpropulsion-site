@@ -6,6 +6,7 @@ function useTTS({ rate = 0.95, pitch = 0.8, voiceQuery = /male|en.*(us)?/i } = {
   const synthRef = React.useRef(null);
   const [enabled, setEnabled] = React.useState(true);
   const [voice, setVoice] = React.useState(null);
+  const [maxPayload, setMaxPayload] = useState(null);
 
   React.useEffect(() => {
     synthRef.current = window.speechSynthesis;
@@ -444,6 +445,33 @@ export default function VyzenAI() {
       setLoading(false);
     }
   }
+  async function handleAnalyzeMax() {
+  if (!file) return alert("Pick an image first.");
+  setLoading(true); setError("");
+  try {
+    const fd = new FormData();
+    const small = await downscaleToWebP(file, 1280, 0.85);
+    fd.append("file", small);
+
+    const res = await fetch("/api/max-analyze", { method: "POST", body: fd });
+    const text = await res.text();
+    const data = JSON.parse(text);
+   
+
+
+    if (!res.ok) throw new Error(data.detail || "Server error");
+    // store however you like:
+    setCaption(data.headline || "(no headline)");
+    setTask( (data.affordances || []).map((a,i)=>`${i+1}. ${a}`).join("\n") );
+    // you can render data.layout_svg via dangerouslySetInnerHTML
+    setMaxPayload(data);
+  } catch (e) {
+    setError(String(e.message || e));
+  } finally {
+    setLoading(false);
+  }
+}
+
 
   async function handleGenerateTask() {
     if (!caption) return;
@@ -565,6 +593,14 @@ export default function VyzenAI() {
         )}
         {loading ? "Analyzing..." : "Analyze Image"}
       </button>
+      <button
+  onClick={handleAnalyzeMax}
+  disabled={loading || !file}
+  style={{ marginLeft: 8, padding: "10px 16px", background:"#0b0d10", color:"#fff", border:"1px solid #333", borderRadius:8 }}
+>
+  Analyze (MAX)
+</button>
+
 
       {/* Caption card */}
       {caption && (
@@ -591,6 +627,7 @@ export default function VyzenAI() {
           </div>
         </div>
       )}
+      
 
       {/* Generate task + output */}
       {caption && (
@@ -657,7 +694,11 @@ export default function VyzenAI() {
       )}
 
       {error && <p style={{ color: "#f66", marginTop: 12 }}>{error}</p>}
+
+
 <VyzenChat ref={chatRef} />
+
+
 
 
     </main>
