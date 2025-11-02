@@ -404,7 +404,7 @@ export default function VyzenAI() {
   }
 
   const loadingActive = loading || taskLoading;
-  const BRAND_BAR_H = 60; // << change this to adjust top bar height
+  const BRAND_BAR_H = 70; // << change this to adjust top bar height
 
   return (
     <main style={{
