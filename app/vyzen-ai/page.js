@@ -528,8 +528,8 @@ export default function VyzenAI() {
   <Image
     src="/brand/vyzen-logo.png"
     alt="Vyzen"
-    width={320}        // adjust as you like
-    height={112}       // keep aspect ratio roughly correct
+    width={270}        // adjust as you like
+    height={94.50}       // keep aspect ratio roughly correct
     priority
     style={{
       height: "auto",
