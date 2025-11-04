@@ -158,50 +158,109 @@ function TopBrandBar({ loadingActive, heightPx = 70 }) {
   );
 }
 
-/* ---------- loading bar (below Analyze) ---------- */
+/* ---------- loading bar (below Analyze) with % + rotating status + green flash ---------- */
 function LoadingBar({ active }) {
-  const [progress, setProgress] = useState(0);
+  const [progress, setProgress] = React.useState(0);
+  const [messageIndex, setMessageIndex] = React.useState(0);
+  const [showBar, setShowBar] = React.useState(false);
+  const [doneFlash, setDoneFlash] = React.useState(false);
 
-  useEffect(() => {
-    if (!active) {
+  const stages = [
+    "Analyzing image…",
+    "Detecting objects…",
+    "Reading text regions…",
+    "Estimating depth…",
+    "Composing caption…"
+  ];
+
+  // When active toggles on/off
+  React.useEffect(() => {
+    if (active) {
+      setShowBar(true);
+      setDoneFlash(false);
       setProgress(0);
-      return;
+      setMessageIndex(0);
+    } else if (showBar) {
+      // Finish sequence: snap to 100%, show green flash + 'Done', then hide
+      setProgress(100);
+      setDoneFlash(true);
+      const t = setTimeout(() => {
+        setShowBar(false);
+        setDoneFlash(false);
+        setProgress(0);
+        setMessageIndex(0);
+      }, 900); // flash duration
+      return () => clearTimeout(t);
     }
+  }, [active, showBar]);
+
+  // While active, simulate progress + rotate messages
+  React.useEffect(() => {
+    if (!active) return;
     const tick = setInterval(() => {
       setProgress(p => {
         if (p >= 99) return 99;
-        const delta = p < 70 ? 8 : p < 90 ? 4 : 1;
+        const delta = p < 50 ? 6 : p < 80 ? 3 : 1;
         return Math.min(p + delta, 99);
       });
     }, 200);
-    return () => clearInterval(tick);
+    const rotate = setInterval(() => {
+      setMessageIndex(i => (i + 1) % stages.length);
+    }, 1800);
+    return () => { clearInterval(tick); clearInterval(rotate); };
   }, [active]);
 
+  if (!showBar) return null;
+
+  const label = doneFlash ? "✅ Done" : `${stages[messageIndex]}  ${Math.round(progress)}%`;
+  const barColor = doneFlash
+    ? "linear-gradient(90deg, #16a34a, #34d399)" // green flash
+    : "linear-gradient(90deg, #1a73e8, #3aaaff)";
+
   return (
-    <div
-      style={{
-        margin: "16px auto 0",
-        height: 6,
-        maxWidth: 720,
-        background: "#1a1a1a",
-        borderRadius: 10,
-        overflow: "hidden",
-        transition: "opacity 0.25s ease",
-        opacity: active ? 1 : 0
-      }}
-    >
+    <div style={{ margin: "22px auto 0", textAlign: "center" }}>
+      {/* status message */}
       <div
         style={{
-          width: `${progress}%`,
-          height: "100%",
-          background: "linear-gradient(90deg, #1a73e8, #3aaaff)",
-          transition: "width 180ms ease",
-          boxShadow: progress > 0 ? "0 0 8px rgba(26,115,232,0.6)" : "none"
+          color: doneFlash ? "#8ef1b6" : "#9aa0a6",
+          fontSize: 13,
+          fontFamily: "monospace",
+          marginBottom: 4,
+          letterSpacing: 0.3,
+          transition: "color 200ms ease",
         }}
-      />
+      >
+        {label}
+      </div>
+
+      {/* progress bar */}
+      <div
+        style={{
+          height: 6,
+          maxWidth: 720,
+          margin: "0 auto",
+          background: "#1a1a1a",
+          borderRadius: 10,
+          overflow: "hidden",
+          transition: "opacity 0.25s ease",
+        }}
+      >
+        <div
+          style={{
+            width: `${progress}%`,
+            height: "100%",
+            background: barColor,
+            transition: "width 180ms ease",
+            boxShadow: doneFlash
+              ? "0 0 10px rgba(52, 211, 153, 0.6)"
+              : "0 0 8px rgba(26,115,232,0.6)"
+          }}
+        />
+      </div>
     </div>
   );
 }
+
 
 /* ---------- Vyzen Chat ---------- */
 const VyzenChat = React.forwardRef(function VyzenChat(_props, ref) {
