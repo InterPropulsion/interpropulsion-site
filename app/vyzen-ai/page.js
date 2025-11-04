@@ -384,39 +384,28 @@ export default function VyzenAI() {
   }
 
   async function handleAnalyze() {
-    if (!file) return alert("Pick an image first.");
-    setLoading(true); setError(""); setCaption(""); setTask(""); setMaxPayload(null);
-    try {
-      const fd = new FormData();
-      const small = await downscaleToWebP(file, 1280, 0.85);
-      fd.append("file", small);
-      const res = await fetch("/api/analyze", { method: "POST", body: fd });
-      const text = await res.text();
-      const data = JSON.parse(text);
-      if (!res.ok) throw new Error(data.detail || "Server error");
-      setCaption(data.caption || "(no caption)");
-    } catch (e) { setError(String(e.message || e)); }
-    finally { setLoading(false); }
-  }
-
- async function handleAnalyzeMax() {
   if (!file) return alert("Pick an image first.");
-  setLoading(true); setError("");
+  setLoading(true);
+  setError("");
+  setCaption("");
+  setTask("");
+  setMaxPayload(null);
+
   try {
     const fd = new FormData();
-    const small = await downscaleToWebP(file, 1280, 0.85);
+    const small = await downscaleToWebP(file, 1024, 0.82); // slightly lighter
     fd.append("file", small);
 
+    // Always call /api/max-analyze now
     const res = await fetch("/api/max-analyze", { method: "POST", body: fd });
     const text = await res.text();
     const data = JSON.parse(text);
 
     if (!res.ok) throw new Error(data.detail || "Server error");
 
-    // 👇 prefer the fused caption
-    setCaption(data.caption || data.headline || "(no caption)");
-
-    setTask((data.affordances || []).map((a,i)=>`${i+1}. ${a}`).join("\n"));
+    // single caption coming from backend (safe caption)
+    setCaption(data.caption || "(no caption)");
+    setTask((data.affordances || []).map((a, i) => `${i + 1}. ${a}`).join("\n"));
     setMaxPayload(data);
   } catch (e) {
     setError(String(e.message || e));
@@ -424,6 +413,7 @@ export default function VyzenAI() {
     setLoading(false);
   }
 }
+
 
 
   async function handleGenerateTask() {
@@ -471,32 +461,42 @@ export default function VyzenAI() {
       </div>
 
       {/* Analyze buttons */}
-      <button
-        onClick={handleAnalyze}
-        disabled={loadingActive || !file}
-        style={{
-          marginTop:12, padding:"10px 16px", background:"#000", color:"#fff",
-          border:"1px solid #333", borderRadius:8, cursor:loadingActive?"not-allowed":"pointer",
-          display:"inline-flex", alignItems:"center", gap:8
-        }}
-      >
-        {loading && (
-          <span style={{
-            width:14, height:14, borderRadius:"50%",
-            border:"2px solid rgba(255,255,255,0.3)", borderTopColor:"#fff",
-            display:"inline-block", animation:"vyzen-spin 0.8s linear infinite"
-          }}/>
-        )}
-        {loading ? "Analyzing..." : "Analyze Image"}
-      </button>
+      
 
       <button
-        onClick={handleAnalyzeMax}
-        disabled={loadingActive || !file}
-        style={{ marginLeft:8, padding:"10px 16px", background:"#0b0d10", color:"#fff", border:"1px solid #333", borderRadius:8 }}
-      >
-        Analyze (MAX)
-      </button>
+  onClick={handleAnalyze}
+  disabled={loading || !file}
+  style={{
+    marginTop: 16,
+    padding: "12px 20px",
+    background: "#0b0d10",
+    color: "#fff",
+    border: "1px solid #333",
+    borderRadius: 10,
+    cursor: loading ? "not-allowed" : "pointer",
+    display: "inline-flex",
+    alignItems: "center",
+    gap: 8,
+    fontWeight: 600,
+    letterSpacing: 0.3,
+  }}
+>
+  {loading && (
+    <span
+      style={{
+        width: 16,
+        height: 16,
+        borderRadius: "50%",
+        border: "2px solid rgba(255,255,255,0.3)",
+        borderTopColor: "#fff",
+        display: "inline-block",
+        animation: "vyzen-spin 0.8s linear infinite",
+      }}
+    />
+  )}
+  {loading ? "Analyzing..." : "Analyze Image"}
+</button>
+
 
       {/* caption card */}
       {caption && (
