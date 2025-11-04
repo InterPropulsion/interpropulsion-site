@@ -154,15 +154,15 @@ function TopRightAuth() {
           top: 12,
           right: 16,
           zIndex: 20,
-          background: "#1a73e8",
-          color: "#fff",
+          background: "#ffffffff",
+          color: "#000000ff",
           padding: "8px 12px",
           borderRadius: 999,
           fontWeight: 600,
           border: "1px solid #2a2f36",
         }}
       >
-        Sign in with Google
+        Login
       </Link>
     );
   }
