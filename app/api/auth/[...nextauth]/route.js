@@ -1,19 +1,24 @@
-// app/api/auth/[...nextauth]/route.js
 import NextAuth from "next-auth";
-import Google from "next-auth/providers/google";
+import GoogleProvider from "next-auth/providers/google";
 import { PrismaAdapter } from "@auth/prisma-adapter";
-import { prisma } from "@/lib/prisma"; // your prisma client wrapper
+import { prisma } from "@/lib/prisma";
 
-export const { handlers: { GET, POST }, auth } = NextAuth({
+const authOptions = {
   adapter: PrismaAdapter(prisma),
-  // You can choose "jwt" too, but "database" is fine since you created Session model.
   session: { strategy: "database" },
   providers: [
-    Google({
+    GoogleProvider({
       clientId: process.env.GOOGLE_CLIENT_ID,
       clientSecret: process.env.GOOGLE_CLIENT_SECRET
-    })
+    }),
   ],
   secret: process.env.NEXTAUTH_SECRET,
   trustHost: true,
-});
+};
+
+// ✅ Explicit App Router handlers
+const handler = NextAuth(authOptions);
+export { handler as GET, handler as POST };
+
+// ✅ Optional: export for server utilities
+export { authOptions };
