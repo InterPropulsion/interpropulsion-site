@@ -159,37 +159,73 @@ function TopBrandBar({ loadingActive, heightPx = 112 }) {
 }
 
 /* ---------- loading bar (progress) ---------- */
-function LoadingBar({ active }) {
-  const [w, setW] = useState(0);
+function LoadingBar({ active, percent }) {
+  const [progress, setProgress] = useState(0);
+
   useEffect(() => {
-    let tick, finish;
-    if (active) {
-      setW(0);
-      tick = setInterval(() => {
-        setW(p => (p < 90 ? Math.min(90, p + 7 + Math.random()*5) : p));
-      }, 180);
-    } else {
-      setW(100);
-      finish = setTimeout(() => setW(0), 350);
+    if (!active) {
+      setProgress(0);
+      return;
     }
-    return () => { clearInterval(tick); clearTimeout(finish); };
+    // simulate smooth ramp-up until backend completes
+    const tick = setInterval(() => {
+      setProgress(p => {
+        if (p >= 99) return 99;
+        // fast at start, slower later
+        const delta = p < 70 ? 8 : p < 90 ? 4 : 1;
+        return Math.min(p + delta, 99);
+      });
+    }, 200);
+    return () => clearInterval(tick);
   }, [active]);
 
+  // when backend sends explicit percent (future use), override
+  const bar = percent || progress;
+
   return (
-    <div style={{
-      position:"fixed", top:0, left:0, right:0, height:3,
-      zIndex: 10000, pointerEvents:"none"
-    }}>
-      <div style={{
-        height:"100%", width:`${w}%`,
-        background:"linear-gradient(90deg,#1a73e8,#3aaaff)",
-        boxShadow: w>0 ? "0 0 8px rgba(26,115,232,0.6)" : "none",
-        transition:"width 180ms ease, opacity 180ms ease",
-        opacity: w===0 ? 0 : 1
-      }}/>
+    <div
+      style={{
+        position: "fixed",
+        top: 0,
+        left: 0,
+        right: 0,
+        height: 6,
+        background: "transparent",
+        zIndex: 9999,
+        pointerEvents: "none",
+      }}
+    >
+      <div
+        style={{
+          height: "100%",
+          width: `${bar}%`,
+          background: "linear-gradient(90deg, #1a73e8, #3aaaff)",
+          transition: "width 180ms ease",
+          boxShadow: bar > 0 ? "0 0 8px rgba(26,115,232,0.6)" : "none",
+          opacity: bar === 0 ? 0 : 1,
+          borderRadius: "0 6px 6px 0",
+        }}
+      />
+      {active && (
+        <div
+          style={{
+            position: "fixed",
+            top: 10,
+            right: 20,
+            fontSize: 12,
+            color: "#8ab4f8",
+            fontFamily: "monospace",
+            opacity: 0.8,
+          }}
+        >
+          {Math.floor(bar)}%
+        </div>
+      )}
     </div>
   );
 }
+
+  
 
 /* ---------- Vyzen Chat ---------- */
 const VyzenChat = React.forwardRef(function VyzenChat(_props, ref) {
