@@ -36,7 +36,7 @@ function useTTS({ rate = 0.95, pitch = 0.8, voiceQuery = /male|en.*(us)?/i } = {
 }
 
 /* ---------- helpers ---------- */
-async function downscaleToWebP(file, maxSide = 1280, quality = 0.85) {
+async function downscaleToWebP(file, maxSide = 1024, quality = 0.82) {
   const bmp = await createImageBitmap(file);
   const scale = Math.min(1, maxSide / Math.max(bmp.width, bmp.height));
   const w = Math.round(bmp.width * scale), h = Math.round(bmp.height * scale);
@@ -128,7 +128,7 @@ function Starfield({ count = 150, speed = 0.05 }) {
 }
 
 /* ---------- brand bar ---------- */
-function TopBrandBar({ loadingActive, heightPx = 112 }) {
+function TopBrandBar({ loadingActive, heightPx = 70 }) {
   return (
     <div style={{
       position:"fixed", top:0, left:0, right:0, height:`${heightPx}px`,
@@ -158,8 +158,8 @@ function TopBrandBar({ loadingActive, heightPx = 112 }) {
   );
 }
 
-/* ---------- loading bar (progress) ---------- */
-function LoadingBar({ active, percent }) {
+/* ---------- loading bar (below Analyze) ---------- */
+function LoadingBar({ active }) {
   const [progress, setProgress] = useState(0);
 
   useEffect(() => {
@@ -167,11 +167,9 @@ function LoadingBar({ active, percent }) {
       setProgress(0);
       return;
     }
-    // simulate smooth ramp-up until backend completes
     const tick = setInterval(() => {
       setProgress(p => {
         if (p >= 99) return 99;
-        // fast at start, slower later
         const delta = p < 70 ? 8 : p < 90 ? 4 : 1;
         return Math.min(p + delta, 99);
       });
@@ -179,53 +177,31 @@ function LoadingBar({ active, percent }) {
     return () => clearInterval(tick);
   }, [active]);
 
-  // when backend sends explicit percent (future use), override
-  const bar = percent || progress;
-
   return (
     <div
       style={{
-        position: "fixed",
-        top: 0,
-        left: 0,
-        right: 0,
+        margin: "16px auto 0",
         height: 6,
-        background: "transparent",
-        zIndex: 9999,
-        pointerEvents: "none",
+        maxWidth: 720,
+        background: "#1a1a1a",
+        borderRadius: 10,
+        overflow: "hidden",
+        transition: "opacity 0.25s ease",
+        opacity: active ? 1 : 0
       }}
     >
       <div
         style={{
+          width: `${progress}%`,
           height: "100%",
-          width: `${bar}%`,
           background: "linear-gradient(90deg, #1a73e8, #3aaaff)",
           transition: "width 180ms ease",
-          boxShadow: bar > 0 ? "0 0 8px rgba(26,115,232,0.6)" : "none",
-          opacity: bar === 0 ? 0 : 1,
-          borderRadius: "0 6px 6px 0",
+          boxShadow: progress > 0 ? "0 0 8px rgba(26,115,232,0.6)" : "none"
         }}
       />
-      {active && (
-        <div
-          style={{
-            position: "fixed",
-            top: 10,
-            right: 20,
-            fontSize: 12,
-            color: "#8ab4f8",
-            fontFamily: "monospace",
-            opacity: 0.8,
-          }}
-        >
-          {Math.floor(bar)}%
-        </div>
-      )}
     </div>
   );
 }
-
-  
 
 /* ---------- Vyzen Chat ---------- */
 const VyzenChat = React.forwardRef(function VyzenChat(_props, ref) {
@@ -384,37 +360,35 @@ export default function VyzenAI() {
   }
 
   async function handleAnalyze() {
-  if (!file) return alert("Pick an image first.");
-  setLoading(true);
-  setError("");
-  setCaption("");
-  setTask("");
-  setMaxPayload(null);
+    if (!file) return alert("Pick an image first.");
+    setLoading(true);
+    setError("");
+    setCaption("");
+    setTask("");
+    setMaxPayload(null);
 
-  try {
-    const fd = new FormData();
-    const small = await downscaleToWebP(file, 1024, 0.82); // slightly lighter
-    fd.append("file", small);
+    try {
+      const fd = new FormData();
+      const small = await downscaleToWebP(file, 1024, 0.82);
+      fd.append("file", small);
 
-    // Always call /api/max-analyze now
-    const res = await fetch("/api/max-analyze", { method: "POST", body: fd });
-    const text = await res.text();
-    const data = JSON.parse(text);
+      // Always call /api/max-analyze
+      const res = await fetch("/api/max-analyze", { method: "POST", body: fd });
+      const text = await res.text();
+      const data = JSON.parse(text);
 
-    if (!res.ok) throw new Error(data.detail || "Server error");
+      if (!res.ok) throw new Error(data.detail || "Server error");
 
-    // single caption coming from backend (safe caption)
-    setCaption(data.caption || "(no caption)");
-    setTask((data.affordances || []).map((a, i) => `${i + 1}. ${a}`).join("\n"));
-    setMaxPayload(data);
-  } catch (e) {
-    setError(String(e.message || e));
-  } finally {
-    setLoading(false);
+      // single caption coming from backend (safe caption)
+      setCaption(data.caption || "(no caption)");
+      setTask((data.affordances || []).map((a, i) => `${i + 1}. ${a}`).join("\n"));
+      setMaxPayload(data);
+    } catch (e) {
+      setError(String(e.message || e));
+    } finally {
+      setLoading(false);
+    }
   }
-}
-
-
 
   async function handleGenerateTask() {
     if (!caption) return;
@@ -439,7 +413,7 @@ export default function VyzenAI() {
   }
 
   const loadingActive = loading || taskLoading;
-  const BRAND_BAR_H = 70; // << change this to adjust top bar height
+  const BRAND_BAR_H = 70; // change this to adjust the header height
 
   return (
     <main style={{
@@ -448,7 +422,6 @@ export default function VyzenAI() {
       paddingTop: BRAND_BAR_H + 20, position:"relative", zIndex:1
     }}>
       <TopBrandBar loadingActive={loadingActive} heightPx={BRAND_BAR_H} />
-      <LoadingBar active={loadingActive} />
       <Starfield count={240} speed={0.4} />
 
       <OnlineBadge />
@@ -460,43 +433,43 @@ export default function VyzenAI() {
         <input type="file" accept="image/*" onChange={onFileChange} style={{ marginTop:16 }} />
       </div>
 
-      {/* Analyze buttons */}
-      
-
+      {/* Analyze button */}
       <button
-  onClick={handleAnalyze}
-  disabled={loading || !file}
-  style={{
-    marginTop: 16,
-    padding: "12px 20px",
-    background: "#0b0d10",
-    color: "#fff",
-    border: "1px solid #333",
-    borderRadius: 10,
-    cursor: loading ? "not-allowed" : "pointer",
-    display: "inline-flex",
-    alignItems: "center",
-    gap: 8,
-    fontWeight: 600,
-    letterSpacing: 0.3,
-  }}
->
-  {loading && (
-    <span
-      style={{
-        width: 16,
-        height: 16,
-        borderRadius: "50%",
-        border: "2px solid rgba(255,255,255,0.3)",
-        borderTopColor: "#fff",
-        display: "inline-block",
-        animation: "vyzen-spin 0.8s linear infinite",
-      }}
-    />
-  )}
-  {loading ? "Analyzing..." : "Analyze Image"}
-</button>
+        onClick={handleAnalyze}
+        disabled={loading || !file}
+        style={{
+          marginTop: 16,
+          padding: "12px 20px",
+          background: "#0b0d10",
+          color: "#fff",
+          border: "1px solid #333",
+          borderRadius: 10,
+          cursor: loading ? "not-allowed" : "pointer",
+          display: "inline-flex",
+          alignItems: "center",
+          gap: 8,
+          fontWeight: 600,
+          letterSpacing: 0.3,
+        }}
+      >
+        {loading && (
+          <span
+            style={{
+              width: 16,
+              height: 16,
+              borderRadius: "50%",
+              border: "2px solid rgba(255,255,255,0.3)",
+              borderTopColor: "#fff",
+              display: "inline-block",
+              animation: "vyzen-spin 0.8s linear infinite",
+            }}
+          />
+        )}
+        {loading ? "Analyzing..." : "Analyze Image"}
+      </button>
 
+      {/* Progress bar now appears just below the Analyze button */}
+      <LoadingBar active={loadingActive} />
 
       {/* caption card */}
       {caption && (
@@ -514,7 +487,7 @@ export default function VyzenAI() {
         </div>
       )}
 
-      {/* generate task */}
+      {/* generate task + suggested actions */}
       {caption && (
         <>
           <button
@@ -563,38 +536,9 @@ export default function VyzenAI() {
         </>
       )}
 
-      {/* MAX payload renders */}
-      {maxPayload?.summary && (
-        <div style={{
-          marginTop:18, padding:16, background:"#0b0c10", border:"1px solid #222",
-          borderRadius:10, maxWidth:720, marginLeft:"auto", marginRight:"auto", textAlign:"left",
-          animation:"vyzen-fade-in 320ms ease-out both"
-        }}>
-          <div style={{ fontWeight:600, marginBottom:6, color:"#9aa0a6" }}>MAX Summary</div>
-          <div style={{ color:"#e5e7eb" }}>{maxPayload.summary}</div>
-          {Array.isArray(maxPayload.bullets) && maxPayload.bullets.length > 0 && (
-            <ul style={{ marginTop:8, paddingLeft:18 }}>
-              {maxPayload.bullets.map((b,i)=><li key={i}>{b}</li>)}
-            </ul>
-          )}
-        </div>
-      )}
-
-      {maxPayload?.layout_svg && (
-        <div style={{
-          marginTop:20, border:"1px solid #222", borderRadius:10, overflow:"hidden",
-          background:"#0a0a0a", maxWidth:720, marginLeft:"auto", marginRight:"auto"
-        }} dangerouslySetInnerHTML={{ __html: maxPayload.layout_svg }}/>
-      )}
-
-      {maxPayload?.depth_preview && (
-        <img src={maxPayload.depth_preview} alt="depth"
-             style={{ marginTop:12, maxWidth:720, width:"100%", borderRadius:8 }}/>
-      )}
-
       {error && <p style={{ color:"#f66", marginTop:12 }}>{error}</p>}
 
-      {/* Chat (needed for Suggested actions to open prompts) */}
+      {/* Chat (for Suggested actions) */}
       <VyzenChat ref={chatRef} />
 
       <style jsx global>{`
