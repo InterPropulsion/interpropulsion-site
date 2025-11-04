@@ -127,6 +127,61 @@ function Starfield({ count = 150, speed = 0.05 }) {
   );
 }
 
+/* ---------- top right auth ---------- */
+function TopRightAuth() {
+  const [session, setSession] = React.useState(null);
+  React.useEffect(() => {
+    (async () => {
+      try {
+        const r = await fetch("/api/auth/session", { cache: "no-store" });
+        const j = await r.json();
+        setSession(j?.user ? j : null);
+      } catch {
+        setSession(null);
+      }
+    })();
+  }, []);
+
+  if (!session) {
+    return (
+      <a
+        href="/api/auth/signin"
+        style={{
+          position:"fixed", top:12, right:16, zIndex: 20,
+          background:"#1a73e8", color:"#fff", padding:"8px 12px",
+          borderRadius: 999, fontWeight: 600, border:"1px solid #2a2f36"
+        }}
+      >
+        Sign in with Google
+      </a>
+    );
+  }
+
+  return (
+    <div style={{ position:"fixed", top:12, right:16, zIndex:20, display:"flex", alignItems:"center", gap:10 }}>
+      <a
+        href="/vyzen-ai/feed"
+        style={{
+          background:"#0b0d10", color:"#fff", padding:"8px 12px",
+          borderRadius: 10, border:"1px solid #2a2f36", fontWeight:600
+        }}
+      >
+        My Feed
+      </a>
+      <form method="post" action="/api/auth/signout">
+        <button
+          style={{
+            background:"#111", color:"#fff", padding:"8px 12px",
+            borderRadius: 10, border:"1px solid #2a2f36"
+          }}
+        >
+          Sign out
+        </button>
+      </form>
+    </div>
+  );
+}
+
 /* ---------- brand bar ---------- */
 function TopBrandBar({ loadingActive, heightPx = 70 }) {
   return (
@@ -137,7 +192,6 @@ function TopBrandBar({ loadingActive, heightPx = 70 }) {
       background:"linear-gradient(90deg,#0A0F14 0%,#0D1117 30%,#0D1117 70%,#0A0F14 100%)",
       borderBottom:"1px solid rgba(255,255,255,0.06)", boxShadow:"0 12px 40px rgba(0,0,0,0.45)"
     }}>
-      {/* decorative accent strip */}
       <div style={{
         position:"absolute", top:3, left:0, right:0, height:3,
         background:"linear-gradient(90deg,#1a73e8 0%,#3aaaff 35%,#1a73e8 65%,#3aaaff 100%)",
@@ -159,7 +213,7 @@ function TopBrandBar({ loadingActive, heightPx = 70 }) {
 }
 
 /* ---------- loading bar (below Analyze) with % + rotating status + green flash ---------- */
-function LoadingBar({ active }) {
+function InlineLoadingBar({ active }) {
   const [progress, setProgress] = React.useState(0);
   const [messageIndex, setMessageIndex] = React.useState(0);
   const [showBar, setShowBar] = React.useState(false);
@@ -173,15 +227,13 @@ function LoadingBar({ active }) {
     "Composing caption…"
   ];
 
-  // When active toggles on/off
-  React.useEffect(() => {
+  useEffect(() => {
     if (active) {
       setShowBar(true);
       setDoneFlash(false);
       setProgress(0);
       setMessageIndex(0);
     } else if (showBar) {
-      // Finish sequence: snap to 100%, show green flash + 'Done', then hide
       setProgress(100);
       setDoneFlash(true);
       const t = setTimeout(() => {
@@ -189,13 +241,12 @@ function LoadingBar({ active }) {
         setDoneFlash(false);
         setProgress(0);
         setMessageIndex(0);
-      }, 900); // flash duration
+      }, 900);
       return () => clearTimeout(t);
     }
   }, [active, showBar]);
 
-  // While active, simulate progress + rotate messages
-  React.useEffect(() => {
+  useEffect(() => {
     if (!active) return;
     const tick = setInterval(() => {
       setProgress(p => {
@@ -214,12 +265,11 @@ function LoadingBar({ active }) {
 
   const label = doneFlash ? "✅ Done" : `${stages[messageIndex]}  ${Math.round(progress)}%`;
   const barColor = doneFlash
-    ? "linear-gradient(90deg, #16a34a, #34d399)" // green flash
+    ? "linear-gradient(90deg, #16a34a, #34d399)"
     : "linear-gradient(90deg, #1a73e8, #3aaaff)";
 
   return (
     <div style={{ margin: "22px auto 0", textAlign: "center" }}>
-      {/* status message */}
       <div
         style={{
           color: doneFlash ? "#8ef1b6" : "#9aa0a6",
@@ -232,8 +282,6 @@ function LoadingBar({ active }) {
       >
         {label}
       </div>
-
-      {/* progress bar */}
       <div
         style={{
           height: 6,
@@ -260,7 +308,6 @@ function LoadingBar({ active }) {
     </div>
   );
 }
-
 
 /* ---------- Vyzen Chat ---------- */
 const VyzenChat = React.forwardRef(function VyzenChat(_props, ref) {
@@ -431,17 +478,53 @@ export default function VyzenAI() {
       const small = await downscaleToWebP(file, 1024, 0.82);
       fd.append("file", small);
 
-      // Always call /api/max-analyze
       const res = await fetch("/api/max-analyze", { method: "POST", body: fd });
       const text = await res.text();
       const data = JSON.parse(text);
-
       if (!res.ok) throw new Error(data.detail || "Server error");
 
-      // single caption coming from backend (safe caption)
+      // single caption    backend (safe caption)
       setCaption(data.caption || "(no caption)");
       setTask((data.affordances || []).map((a, i) => `${i + 1}. ${a}`).join("\n"));
       setMaxPayload(data);
+
+      // --- persist this scan if logged in (best-effort) ---
+      try {
+        // 1) upload webp to get URL
+        const fd2 = new FormData();
+        fd2.append("file", small, small.name || "image.webp");
+        const u = await fetch("/api/scans/upload", { method: "POST", body: fd2 });
+        const uj = await u.json();
+        if (u.ok && uj.url) {
+          // 2) generate a short title via ollama
+          const gt = await fetch("/api/scans/gen-title", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ caption: data.caption || "" })
+          });
+          const gjson = await gt.json();
+          const title = gjson?.title || "My Scene";
+
+          // (optional) grab location
+          let lat = null, lon = null;
+          try {
+            await new Promise((res) => {
+              navigator.geolocation?.getCurrentPosition(
+                p => { lat = p.coords.latitude; lon = p.coords.longitude; res(); },
+                () => res(),
+                { maximumAge: 60_000, timeout: 1500 }
+              );
+            });
+          } catch {}
+
+          // 3) save record
+          await fetch("/api/scans/create", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ imageUrl: uj.url, caption: data.caption || "", title, lat, lon })
+          });
+        }
+      } catch {}
     } catch (e) {
       setError(String(e.message || e));
     } finally {
@@ -472,7 +555,7 @@ export default function VyzenAI() {
   }
 
   const loadingActive = loading || taskLoading;
-  const BRAND_BAR_H = 70; // change this to adjust the header height
+  const BRAND_BAR_H = 70; // adjust header height here
 
   return (
     <main style={{
@@ -481,6 +564,7 @@ export default function VyzenAI() {
       paddingTop: BRAND_BAR_H + 20, position:"relative", zIndex:1
     }}>
       <TopBrandBar loadingActive={loadingActive} heightPx={BRAND_BAR_H} />
+      <TopRightAuth />
       <Starfield count={240} speed={0.4} />
 
       <OnlineBadge />
@@ -491,6 +575,17 @@ export default function VyzenAI() {
       <div style={{ marginTop:20 }}>
         <input type="file" accept="image/*" onChange={onFileChange} style={{ marginTop:16 }} />
       </div>
+
+      {/* inline My Feed shortcut (always visible; optional to hide for signed-out) */}
+      <a
+        href="/vyzen-ai/feed"
+        style={{
+          marginRight:8, padding:"10px 14px", background:"#0b0d10", color:"#fff",
+          border:"1px solid #333", borderRadius:8, display:"inline-block"
+        }}
+      >
+        My Feed
+      </a>
 
       {/* Analyze button */}
       <button
@@ -527,8 +622,8 @@ export default function VyzenAI() {
         {loading ? "Analyzing..." : "Analyze Image"}
       </button>
 
-      {/* Progress bar now appears just below the Analyze button */}
-      <LoadingBar active={loadingActive} />
+      {/* Progress bar appears just below the Analyze button */}
+      <InlineLoadingBar active={loadingActive} />
 
       {/* caption card */}
       {caption && (

@@ -3,20 +3,28 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev --turbopack",
-    "build": "next build --turbopack",
-    "start": "next start",
-    "lint": "eslint"
+     "dev": "next dev",
+    "prisma:gen:sqlite": "prisma generate --schema prisma/schema.sqlite.prisma",
+    "prisma:gen:pg": "prisma generate --schema prisma/schema.postgres.prisma",
+    "prisma:migrate:sqlite": "prisma migrate dev --schema prisma/schema.sqlite.prisma",
+    "prisma:migrate:pg": "prisma migrate dev --schema prisma/schema.postgres.prisma",
+    "prisma:deploy:pg": "prisma migrate deploy --schema prisma/schema.postgres.prisma"
   },
   "dependencies": {
+    "@auth/prisma-adapter": "^2.11.1",
+    "@prisma/client": "^6.18.0",
+    "@vercel/blob": "^2.0.0",
     "next": "15.5.4",
+    "next-auth": "^4.24.13",
     "onnxruntime-node": "^1.23.0",
     "react": "19.1.0",
-    "react-dom": "19.1.0"
+    "react-dom": "19.1.0",
+    "uuid": "^13.0.0"
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3",
     "eslint": "^9",
-    "eslint-config-next": "15.5.4"
+    "eslint-config-next": "15.5.4",
+    "prisma": "^6.18.0"
   }
 }
