@@ -2,6 +2,8 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import Image from "next/image";
+import Link from "next/link";
+
 
 /* ---------- TTS ---------- */
 function useTTS({ rate = 0.95, pitch = 0.8, voiceQuery = /male|en.*(us)?/i } = {}) {
@@ -130,6 +132,7 @@ function Starfield({ count = 150, speed = 0.05 }) {
 /* ---------- top right auth ---------- */
 function TopRightAuth() {
   const [session, setSession] = React.useState(null);
+
   React.useEffect(() => {
     (async () => {
       try {
@@ -144,35 +147,60 @@ function TopRightAuth() {
 
   if (!session) {
     return (
-      <a
-        href="/api/auth/signin"
+      <Link
+        href="/api/auth/signin"  // NextAuth will show Google as a provider
         style={{
-          position:"fixed", top:12, right:16, zIndex: 20,
-          background:"#1a73e8", color:"#fff", padding:"8px 12px",
-          borderRadius: 999, fontWeight: 600, border:"1px solid #2a2f36"
+          position: "fixed",
+          top: 12,
+          right: 16,
+          zIndex: 20,
+          background: "#1a73e8",
+          color: "#fff",
+          padding: "8px 12px",
+          borderRadius: 999,
+          fontWeight: 600,
+          border: "1px solid #2a2f36",
         }}
       >
         Sign in with Google
-      </a>
+      </Link>
     );
   }
 
   return (
-    <div style={{ position:"fixed", top:12, right:16, zIndex:20, display:"flex", alignItems:"center", gap:10 }}>
-      <a
+    <div
+      style={{
+        position: "fixed",
+        top: 12,
+        right: 16,
+        zIndex: 20,
+        display: "flex",
+        alignItems: "center",
+        gap: 10,
+      }}
+    >
+      <Link
         href="/vyzen-ai/feed"
         style={{
-          background:"#0b0d10", color:"#fff", padding:"8px 12px",
-          borderRadius: 10, border:"1px solid #2a2f36", fontWeight:600
+          background: "#0b0d10",
+          color: "#fff",
+          padding: "8px 12px",
+          borderRadius: 10,
+          border: "1px solid #2a2f36",
+          fontWeight: 600,
         }}
       >
         My Feed
-      </a>
+      </Link>
+
       <form method="post" action="/api/auth/signout">
         <button
           style={{
-            background:"#111", color:"#fff", padding:"8px 12px",
-            borderRadius: 10, border:"1px solid #2a2f36"
+            background: "#111",
+            color: "#fff",
+            padding: "8px 12px",
+            borderRadius: 10,
+            border: "1px solid #2a2f36",
           }}
         >
           Sign out
