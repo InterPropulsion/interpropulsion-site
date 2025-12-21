@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 
-/* ---------- TTS ---------- */
+/* ---------- TTS Hook ---------- */
 function useTTS({ rate = 0.95, pitch = 0.8, voiceQuery = /male|en.*(us)?/i } = {}) {
   const synthRef = useRef(null);
   const [enabled, setEnabled] = useState(true);
@@ -22,7 +22,7 @@ function useTTS({ rate = 0.95, pitch = 0.8, voiceQuery = /male|en.*(us)?/i } = {
     if (window.speechSynthesis) window.speechSynthesis.onvoiceschanged = assign;
   }, [voiceQuery]);
 
-  const speak = React.useCallback((text) => {
+  const speak = useCallback((text) => {
     if (!enabled || !text || !window.speechSynthesis) return;
     window.speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
@@ -31,14 +31,14 @@ function useTTS({ rate = 0.95, pitch = 0.8, voiceQuery = /male|en.*(us)?/i } = {
     window.speechSynthesis.speak(u);
   }, [enabled, rate, pitch, voice]);
 
-  const stop = React.useCallback(() => {
+  const stop = useCallback(() => {
     if (window.speechSynthesis) window.speechSynthesis.cancel();
   }, []);
 
   return { enabled, setEnabled, speak, stop };
 }
 
-/* ---------- helpers ---------- */
+/* ---------- Helpers ---------- */
 async function downscaleToWebP(file, maxSide = 1024, quality = 0.82) {
   const bmp = await createImageBitmap(file);
   const scale = Math.min(1, maxSide / Math.max(bmp.width, bmp.height));
@@ -58,7 +58,8 @@ function parseTasks(taskText) {
     .filter(Boolean);
 }
 
-/* ---------- health ---------- */
+/* ---------- Components ---------- */
+
 function useBackendHealth() {
   const [state, setState] = useState({ ok: false, loading: true });
   useEffect(() => {
@@ -67,9 +68,9 @@ function useBackendHealth() {
       try {
         const r = await fetch("/api/health", { cache: "no-store" });
         const j = await r.json();
-        active && setState({ ok: !!j.ok, loading: false });
+        if (active) setState({ ok: !!j.ok, loading: false });
       } catch {
-        active && setState({ ok: false, loading: false });
+        if (active) setState({ ok: false, loading: false });
       }
     };
     ping();
@@ -91,7 +92,6 @@ function OnlineBadge() {
   );
 }
 
-/* ---------- starfield ---------- */
 function Starfield({ count = 150, speed = 0.05 }) {
   const ref = useRef(null);
   useEffect(() => {
@@ -131,11 +131,10 @@ function Starfield({ count = 150, speed = 0.05 }) {
   );
 }
 
-/* ---------- top right auth ---------- */
 function TopRightAuth() {
-  const [session, setSession] = React.useState(null);
+  const [session, setSession] = useState(null);
 
-  React.useEffect(() => {
+  useEffect(() => {
     (async () => {
       try {
         const r = await fetch("/api/auth/session", { cache: "no-store" });
@@ -152,17 +151,10 @@ function TopRightAuth() {
       <a
         href="/api/auth/signin"
         style={{
-          position: "fixed",
-          top: 12,
-          right: 16,
-          zIndex: 20,
-          background: "#ffffffff",
-          color: "#000000ff",
-          padding: "8px 12px",
-          borderRadius: 999,
-          fontWeight: 600,
-          border: "1px solid #2a2f36",
-          textDecoration: "none"
+          position: "fixed", top: 12, right: 16, zIndex: 20,
+          background: "#ffffff", color: "#000000", padding: "8px 12px",
+          borderRadius: 999, fontWeight: 600, border: "1px solid #2a2f36",
+          textDecoration: "none", fontSize: "14px"
         }}
       >
         Login
@@ -171,42 +163,22 @@ function TopRightAuth() {
   }
 
   return (
-    <div
-      style={{
-        position: "fixed",
-        top: 12,
-        right: 16,
-        zIndex: 20,
-        display: "flex",
-        alignItems: "center",
-        gap: 10,
-      }}
-    >
+    <div style={{ position: "fixed", top: 12, right: 16, zIndex: 20, display: "flex", alignItems: "center", gap: 10 }}>
       <a
         href="/vyzen-ai/feed"
         style={{
-          background: "#0b0d10",
-          color: "#fff",
-          padding: "8px 12px",
-          borderRadius: 10,
-          border: "1px solid #2a2f36",
-          fontWeight: 600,
-          textDecoration: "none"
+          background: "#0b0d10", color: "#fff", padding: "8px 12px",
+          borderRadius: 10, border: "1px solid #2a2f36", fontWeight: 600,
+          textDecoration: "none", fontSize: "14px"
         }}
       >
         My Feed
       </a>
-
       <form method="post" action="/api/auth/signout">
-        <button
-          style={{
-            background: "#111",
-            color: "#fff",
-            padding: "8px 12px",
-            borderRadius: 10,
-            border: "1px solid #2a2f36",
-          }}
-        >
+        <button style={{
+          background: "#111", color: "#fff", padding: "8px 12px",
+          borderRadius: 10, border: "1px solid #2a2f36", cursor: "pointer"
+        }}>
           Sign out
         </button>
       </form>
@@ -214,7 +186,6 @@ function TopRightAuth() {
   );
 }
 
-/* ---------- brand bar ---------- */
 function TopBrandBar({ loadingActive, heightPx = 70 }) {
   return (
     <div style={{
@@ -234,21 +205,18 @@ function TopBrandBar({ loadingActive, heightPx = 70 }) {
         <img
           src="/brand/vyzen-ai-logo.png"
           alt="Vyzen Ai"
-          width={260}
-          height={80}
-          style={{ height: "auto", filter: "drop-shadow(0 6px 18px rgba(0,0,0,0.45))" }}
+          style={{ height: "40px", width: "auto", filter: "drop-shadow(0 6px 18px rgba(0,0,0,0.45))" }}
         />
       </div>
     </div>
   );
 }
 
-/* ---------- loading bar ---------- */
 function InlineLoadingBar({ active }) {
-  const [progress, setProgress] = React.useState(0);
-  const [messageIndex, setMessageIndex] = React.useState(0);
-  const [showBar, setShowBar] = React.useState(false);
-  const [doneFlash, setDoneFlash] = React.useState(false);
+  const [progress, setProgress] = useState(0);
+  const [messageIndex, setMessageIndex] = useState(0);
+  const [showBar, setShowBar] = useState(false);
+  const [doneFlash, setDoneFlash] = useState(false);
 
   const stages = [
     "Analyzing image…",
@@ -290,7 +258,7 @@ function InlineLoadingBar({ active }) {
       setMessageIndex(i => (i + 1) % stages.length);
     }, 1800);
     return () => { clearInterval(tick); clearInterval(rotate); };
-  }, [active]);
+  }, [active, stages.length]);
 
   if (!showBar) return null;
 
@@ -301,53 +269,24 @@ function InlineLoadingBar({ active }) {
 
   return (
     <div style={{ margin: "22px auto 0", textAlign: "center" }}>
-      <div
-        style={{
-          color: doneFlash ? "#8ef1b6" : "#9aa0a6",
-          fontSize: 13,
-          fontFamily: "monospace",
-          marginBottom: 4,
-          letterSpacing: 0.3,
-          transition: "color 200ms ease",
-        }}
-      >
+      <div style={{ color: doneFlash ? "#8ef1b6" : "#9aa0a6", fontSize: 13, fontFamily: "monospace", marginBottom: 4, letterSpacing: 0.3 }}>
         {label}
       </div>
-      <div
-        style={{
-          height: 6,
-          maxWidth: 720,
-          margin: "0 auto",
-          background: "#1a1a1a",
-          borderRadius: 10,
-          overflow: "hidden",
-          transition: "opacity 0.25s ease",
-        }}
-      >
-        <div
-          style={{
-            width: `${progress}%`,
-            height: "100%",
-            background: barColor,
-            transition: "width 180ms ease",
-            boxShadow: doneFlash
-              ? "0 0 10px rgba(52, 211, 153, 0.6)"
-              : "0 0 8px rgba(26,115,232,0.6)"
-          }}
-        />
+      <div style={{ height: 6, maxWidth: 720, margin: "0 auto", background: "#1a1a1a", borderRadius: 10, overflow: "hidden" }}>
+        <div style={{
+          width: `${progress}%`, height: "100%", background: barColor,
+          transition: "width 180ms ease", boxShadow: doneFlash ? "0 0 10px rgba(52, 211, 153, 0.6)" : "0 0 8px rgba(26,115,232,0.6)"
+        }} />
       </div>
     </div>
   );
 }
 
-/* ---------- Vyzen Chat ---------- */
 const VyzenChat = React.forwardRef(function VyzenChat(_props, ref) {
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
-  const [messages, setMessages] = useState([
-    { role: "assistant", content: "Hi! I’m Vyzen. How can I help today?" }
-  ]);
+  const [messages, setMessages] = useState([{ role: "assistant", content: "Hi! I’m Vyzen. How can I help today?" }]);
   const endRef = useRef(null);
 
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages, open]);
@@ -406,65 +345,36 @@ const VyzenChat = React.forwardRef(function VyzenChat(_props, ref) {
       </button>
 
       {open && (
-        <div
-          style={{
-            position: "fixed", right: 20, bottom: 80, zIndex: 40,
-            width: 360, maxHeight: "70vh",
-            display: "flex", flexDirection: "column",
-            background: "#0d0f12", border: "1px solid #1f2937",
-            borderRadius: 14, overflow: "hidden",
-            boxShadow: "0 16px 48px rgba(0,0,0,0.45)"
-          }}
-        >
+        <div style={{
+          position: "fixed", right: 20, bottom: 80, zIndex: 40,
+          width: 360, maxHeight: "70vh", display: "flex", flexDirection: "column",
+          background: "#0d0f12", border: "1px solid #1f2937", borderRadius: 14,
+          overflow: "hidden", boxShadow: "0 16px 48px rgba(0,0,0,0.45)"
+        }}>
           <div style={{ padding: "12px 14px", borderBottom: "1px solid #1f2937", display: "flex", alignItems: "center", gap: 8 }}>
             <div style={{ width: 10, height: 10, background: "#22c55e", borderRadius: 999 }} />
             <div style={{ fontWeight: 700 }}>Vyzen Assistant</div>
-            <div style={{ marginLeft: "auto", opacity: 0.7, fontSize: 12 }}>Llama 3.1</div>
           </div>
-
           <div style={{ padding: 12, overflowY: "auto", flex: 1 }}>
             {messages.map((m, i) => (
               <div key={i} style={{ margin: "8px 0", display: "flex", justifyContent: m.role === "user" ? "flex-end" : "flex-start" }}>
-                <div
-                  style={{
-                    maxWidth: "80%", whiteSpace: "pre-wrap",
-                    background: m.role === "user" ? "#1f2937" : "#111827",
-                    border: "1px solid #2a2f36", borderRadius: 12,
-                    padding: "8px 10px", color: "#e5e7eb", fontSize: 14
-                  }}
-                >
+                <div style={{
+                  maxWidth: "80%", whiteSpace: "pre-wrap", background: m.role === "user" ? "#1f2937" : "#111827",
+                  border: "1px solid #2a2f36", borderRadius: 12, padding: "8px 10px", color: "#e5e7eb", fontSize: 14
+                }}>
                   {m.content}
                 </div>
               </div>
             ))}
             <div ref={endRef} />
-            {busy && (
-              <div style={{ margin: "8px 0", display: "flex" }}>
-                <div style={{ background: "#111827", border: "1px solid #2a2f36", borderRadius: 12, padding: "8px 10px", color: "#9ca3af", fontSize: 14 }}>
-                  Thinking…
-                </div>
-              </div>
-            )}
+            {busy && <div style={{ margin: "8px 0", display: "flex" }}><div style={{ color: "#9ca3af", fontSize: 14 }}>Thinking…</div></div>}
           </div>
-
           <form onSubmit={handleSubmit} style={{ display: "flex", gap: 8, padding: 10, borderTop: "1px solid #1f2937" }}>
             <input
-              value={input}
-              onChange={e => setInput(e.target.value)}
-              placeholder="Ask Vyzen anything…"
-              style={{
-                flex: 1, background: "#0b0d10", border: "1px solid #2a2f36",
-                color: "#e5e7eb", borderRadius: 10, padding: "10px 12px", outline: "none"
-              }}
+              value={input} onChange={e => setInput(e.target.value)} placeholder="Ask Vyzen anything…"
+              style={{ flex: 1, background: "#0b0d10", border: "1px solid #2a2f36", color: "#e5e7eb", borderRadius: 10, padding: "10px 12px", outline: "none" }}
             />
-            <button
-              type="submit" disabled={busy || !input.trim()}
-              style={{
-                background: busy ? "#334155" : "#1a73e8",
-                color: "#fff", border: "none", borderRadius: 10,
-                padding: "10px 14px", fontWeight: 600, cursor: busy ? "not-allowed" : "pointer"
-              }}
-            >
+            <button type="submit" disabled={busy || !input.trim()} style={{ background: busy ? "#334155" : "#1a73e8", color: "#fff", border: "none", borderRadius: 10, padding: "10px 14px", fontWeight: 600, cursor: "pointer" }}>
               Send
             </button>
           </form>
@@ -482,7 +392,6 @@ export default function App() {
   const [error, setError] = useState("");
   const [task, setTask] = useState("");
   const [taskLoading, setTaskLoading] = useState(false);
-  const [maxPayload, setMaxPayload] = useState(null);
 
   const chatRef = useRef(null);
   const { speak } = useTTS({ rate: 0.92, pitch: 0.75, voiceQuery: /baritone|male|en.*us/i });
@@ -493,16 +402,13 @@ export default function App() {
 
   function onFileChange(e) {
     setFile(e.target.files?.[0] || null);
-    setCaption(""); setTask(""); setError(""); setMaxPayload(null);
+    setCaption(""); setTask(""); setError("");
   }
 
   async function handleAnalyze() {
     if (!file) return;
     setLoading(true);
-    setError("");
-    setCaption("");
-    setTask("");
-    setMaxPayload(null);
+    setError(""); setCaption(""); setTask("");
 
     try {
       const fd = new FormData();
@@ -515,9 +421,7 @@ export default function App() {
 
       setCaption(data.caption || "(no caption)");
       setTask((data.affordances || []).map((a, i) => `${i + 1}. ${a}`).join("\n"));
-      setMaxPayload(data);
 
-      // Best-effort persistence logic
       try {
         const fd2 = new FormData();
         fd2.append("file", small, small.name || "image.webp");
@@ -525,16 +429,13 @@ export default function App() {
         const uj = await u.json();
         if (u.ok && uj.url) {
           const gt = await fetch("/api/scans/gen-title", {
-            method: "POST",
-            headers: { "content-type": "application/json" },
+            method: "POST", headers: { "content-type": "application/json" },
             body: JSON.stringify({ caption: data.caption || "" })
           });
           const gjson = await gt.json();
-          const title = gjson?.title || "My Scene";
           await fetch("/api/scans/create", {
-            method: "POST",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({ imageUrl: uj.url, caption: data.caption || "", title })
+            method: "POST", headers: { "content-type": "application/json" },
+            body: JSON.stringify({ imageUrl: uj.url, caption: data.caption || "", title: gjson?.title || "My Scene" })
           });
         }
       } catch (err) { }
@@ -550,8 +451,7 @@ export default function App() {
     setTaskLoading(true); setTask("");
     try {
       const r = await fetch("/api/generate-task", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
+        method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ caption }),
       });
       const j = await r.json();
@@ -590,33 +490,18 @@ export default function App() {
       </div>
 
       <div style={{ marginTop: 20, display: "flex", justifyContent: "center", gap: 8 }}>
-        <a
-          href="/vyzen-ai/feed"
-          style={{
-            padding: "10px 14px", background: "#0b0d10", color: "#fff",
-            border: "1px solid #333", borderRadius: 8, textDecoration: "none",
-            fontSize: 14, fontWeight: 600
-          }}
-        >
+        <a href="/vyzen-ai/feed" style={{
+          padding: "10px 14px", background: "#0b0d10", color: "#fff",
+          border: "1px solid #333", borderRadius: 8, textDecoration: "none",
+          fontSize: 14, fontWeight: 600
+        }}>
           My Feed
         </a>
-
-        <button
-          onClick={handleAnalyze}
-          disabled={loading || !file}
-          style={{
-            padding: "10px 20px",
-            background: "#1a73e8",
-            color: "#fff",
-            border: "none",
-            borderRadius: 8,
-            cursor: loading ? "not-allowed" : "pointer",
-            display: "inline-flex",
-            alignItems: "center",
-            gap: 8,
-            fontWeight: 600,
-          }}
-        >
+        <button onClick={handleAnalyze} disabled={loading || !file} style={{
+          padding: "10px 20px", background: "#1a73e8", color: "#fff",
+          border: "none", borderRadius: 8, cursor: "pointer",
+          display: "inline-flex", alignItems: "center", gap: 8, fontWeight: 600,
+        }}>
           {loading ? "Analyzing..." : "Analyze Image"}
         </button>
       </div>
@@ -637,25 +522,15 @@ export default function App() {
             {caption}
           </div>
 
-          {/* Speaker Button */}
           <button
             onClick={() => speak(caption)}
             className="speaker-button"
             title="Repeat Analysis"
             style={{
-              position: "absolute",
-              bottom: 16,
-              right: 16,
-              background: "rgba(26,115,232,0.1)",
-              border: "1px solid rgba(26,115,232,0.3)",
-              color: "#1a73e8",
-              width: 44,
-              height: 44,
-              borderRadius: "50%",
-              cursor: "pointer",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
+              position: "absolute", bottom: 16, right: 16,
+              background: "rgba(26,115,232,0.1)", border: "1px solid rgba(26,115,232,0.3)",
+              color: "#1a73e8", width: 44, height: 44, borderRadius: "50%",
+              cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center",
               transition: "all 0.3s cubic-bezier(0.4, 0, 0.2, 1)"
             }}
           >
@@ -671,42 +546,28 @@ export default function App() {
       {caption && (
         <>
           <button
-            onClick={handleGenerateTask}
-            disabled={taskLoading}
+            onClick={handleGenerateTask} disabled={taskLoading}
             style={{
               marginTop: 20, padding: "10px 18px", background: "#111", color: "#fff",
-              border: "1px solid #2a2a2a", borderRadius: 8, cursor: taskLoading ? "not-allowed" : "pointer",
-              fontWeight: 500
+              border: "1px solid #2a2a2a", borderRadius: 8, cursor: "pointer", fontWeight: 500
             }}
           >
-            {taskLoading ? "Processing Tasks..." : "Generate Action Plan"}
+            {taskLoading ? "Processing..." : "Generate Action Plan"}
           </button>
-
           {task && (
             <div style={{
               marginTop: 20, padding: 24, background: "#0b0c10", border: "1px dashed #2b2f36",
               borderRadius: 12, maxWidth: 720, marginLeft: "auto", marginRight: "auto",
               color: "#e8eaed", fontSize: 16, textAlign: "left", animation: "vyzen-fade-in 320ms ease-out both"
             }}>
-              <div style={{ fontWeight: 600, marginBottom: 12, color: "#9aa0a6", display: "flex", alignItems: "center", gap: 8 }}>
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 11 12 14 22 4"></polyline><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>
-                Suggested Actions
-              </div>
+              <div style={{ fontWeight: 600, marginBottom: 12, color: "#9aa0a6" }}>Suggested Actions</div>
               <ol style={{ paddingLeft: 20, margin: 0, display: "grid", gap: 12 }}>
                 {parseTasks(task).map((item, idx) => (
                   <li key={idx} style={{ lineHeight: 1.6 }}>
-                    <button
-                      onClick={() => handleTaskClick(item)}
-                      style={{
-                        all: "unset",
-                        cursor: "pointer",
-                        color: "#8ab4f8",
-                        borderBottom: "1px dashed rgba(138,180,248,0.3)",
-                        transition: "color 0.2s ease"
-                      }}
-                      onMouseEnter={e => e.currentTarget.style.color = "#fff"}
-                      onMouseLeave={e => e.currentTarget.style.color = "#8ab4f8"}
-                    >
+                    <button onClick={() => handleTaskClick(item)} style={{
+                      all: "unset", cursor: "pointer", color: "#8ab4f8",
+                      borderBottom: "1px dashed rgba(138,180,248,0.3)"
+                    }}>
                       {item}
                     </button>
                   </li>
@@ -721,37 +582,12 @@ export default function App() {
 
       <VyzenChat ref={chatRef} />
 
-      <style jsx global>{`
-        @keyframes vyzen-fade-in { 
-          from { opacity: 0; transform: translateY(10px); } 
-          to { opacity: 1; transform: translateY(0); } 
-        }
-        
-        .speaker-button:hover {
-          background: rgba(26,115,232,0.25) !important;
-          transform: scale(1.1) rotate(-5deg);
-          box-shadow: 0 0 20px rgba(26,115,232,0.3);
-        }
-        
-        .speaker-button:active {
-          transform: scale(0.9);
-        }
-
-        input[type="file"]::file-selector-button {
-          padding: 8px 16px;
-          border-radius: 8px;
-          border: 1px solid #333;
-          background: #111;
-          color: #fff;
-          cursor: pointer;
-          margin-right: 12px;
-          transition: background 0.2s;
-        }
-
-        input[type="file"]::file-selector-button:hover {
-          background: #222;
-        }
-      `}</style>
+      <style dangerouslySetInnerHTML={{ __html: `
+        @keyframes vyzen-fade-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .speaker-button:hover { background: rgba(26,115,232,0.25) !important; transform: scale(1.1) rotate(-5deg); box-shadow: 0 0 20px rgba(26,115,232,0.3); }
+        .speaker-button:active { transform: scale(0.9); }
+        input[type="file"]::file-selector-button { padding: 8px 16px; border-radius: 8px; border: 1px solid #333; background: #111; color: #fff; cursor: pointer; margin-right: 12px; }
+      ` }} />
     </main>
   );
 }
