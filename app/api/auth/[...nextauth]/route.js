@@ -16,8 +16,5 @@ export const authOptions = {
   trustHost: true,
 };
 
-// ✅ Explicit App Router handlers
 const handler = NextAuth(authOptions);
 export { handler as GET, handler as POST };
-
-// ✅ Optional: export for server utilities
