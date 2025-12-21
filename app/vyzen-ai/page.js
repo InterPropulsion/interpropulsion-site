@@ -1,9 +1,6 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
-import Image from "next/image";
-import Link from "next/link";
-
 
 /* ---------- TTS ---------- */
 function useTTS({ rate = 0.95, pitch = 0.8, voiceQuery = /male|en.*(us)?/i } = {}) {
@@ -34,7 +31,11 @@ function useTTS({ rate = 0.95, pitch = 0.8, voiceQuery = /male|en.*(us)?/i } = {
     window.speechSynthesis.speak(u);
   }, [enabled, rate, pitch, voice]);
 
-  return { enabled, setEnabled, speak };
+  const stop = React.useCallback(() => {
+    if (window.speechSynthesis) window.speechSynthesis.cancel();
+  }, []);
+
+  return { enabled, setEnabled, speak, stop };
 }
 
 /* ---------- helpers ---------- */
@@ -77,14 +78,15 @@ function useBackendHealth() {
   }, []);
   return state;
 }
+
 function OnlineBadge() {
   const { ok, loading } = useBackendHealth();
   const label = loading ? "Checking…" : ok ? "Online" : "Offline";
   const bg = loading ? "#777" : ok ? "#1db954" : "#e53935";
   return (
     <span style={{
-      display:"inline-block", marginTop:8, padding:"4px 10px",
-      borderRadius:999, fontSize:12, background:bg, color:"#fff"
+      display: "inline-block", marginTop: 8, padding: "4px 10px",
+      borderRadius: 999, fontSize: 12, background: bg, color: "#fff"
     }}>{label}</span>
   );
 }
@@ -100,21 +102,21 @@ function Starfield({ count = 150, speed = 0.05 }) {
       w = window.innerWidth; h = window.innerHeight;
       c.width = Math.floor(w * dpr); c.height = Math.floor(h * dpr);
       c.style.width = w + "px"; c.style.height = h + "px";
-      ctx.setTransform(dpr,0,0,dpr,0,0);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
     resize(); window.addEventListener("resize", resize);
     const stars = Array.from({ length: count }, () => ({
-      x: Math.random()*w, y: Math.random()*h,
-      z: Math.random()*1+0.2, r: Math.random()*1.2+0.2, tw: Math.random()*Math.PI*2
+      x: Math.random() * w, y: Math.random() * h,
+      z: Math.random() * 1 + 0.2, r: Math.random() * 1.2 + 0.2, tw: Math.random() * Math.PI * 2
     }));
     const draw = () => {
-      ctx.clearRect(0,0,w,h);
+      ctx.clearRect(0, 0, w, h);
       for (const s of stars) {
-        s.tw += 0.02 + s.z*0.01;
+        s.tw += 0.02 + s.z * 0.01;
         ctx.globalAlpha = 0.35 + 0.45 * Math.abs(Math.sin(s.tw));
-        ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(s.x,s.y,s.r,0,Math.PI*2); ctx.fill();
-        s.x -= speed + s.z*0.6;
-        if (s.x < -2) { s.x = w + Math.random()*50; s.y = Math.random()*h; s.z = Math.random()*1+0.2; s.r = Math.random()*1.2+0.2; }
+        ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill();
+        s.x -= speed + s.z * 0.6;
+        if (s.x < -2) { s.x = w + Math.random() * 50; s.y = Math.random() * h; s.z = Math.random() * 1 + 0.2; s.r = Math.random() * 1.2 + 0.2; }
       }
       raf = requestAnimationFrame(draw);
     };
@@ -123,9 +125,9 @@ function Starfield({ count = 150, speed = 0.05 }) {
   }, [count, speed]);
   return (
     <canvas ref={ref} style={{
-      position:"fixed", inset:0, zIndex:0, pointerEvents:"none",
-      background:"radial-gradient(1200px 800px at 50% -200px, rgba(26,115,232,0.08), transparent)"
-    }}/>
+      position: "fixed", inset: 0, zIndex: 0, pointerEvents: "none",
+      background: "radial-gradient(1200px 800px at 50% -200px, rgba(26,115,232,0.08), transparent)"
+    }} />
   );
 }
 
@@ -147,8 +149,8 @@ function TopRightAuth() {
 
   if (!session) {
     return (
-      <Link
-        href="/api/auth/signin"  // NextAuth will show Google as a provider
+      <a
+        href="/api/auth/signin"
         style={{
           position: "fixed",
           top: 12,
@@ -160,10 +162,11 @@ function TopRightAuth() {
           borderRadius: 999,
           fontWeight: 600,
           border: "1px solid #2a2f36",
+          textDecoration: "none"
         }}
       >
         Login
-      </Link>
+      </a>
     );
   }
 
@@ -179,7 +182,7 @@ function TopRightAuth() {
         gap: 10,
       }}
     >
-      <Link
+      <a
         href="/vyzen-ai/feed"
         style={{
           background: "#0b0d10",
@@ -188,10 +191,11 @@ function TopRightAuth() {
           borderRadius: 10,
           border: "1px solid #2a2f36",
           fontWeight: 600,
+          textDecoration: "none"
         }}
       >
         My Feed
-      </Link>
+      </a>
 
       <form method="post" action="/api/auth/signout">
         <button
@@ -214,33 +218,32 @@ function TopRightAuth() {
 function TopBrandBar({ loadingActive, heightPx = 70 }) {
   return (
     <div style={{
-      position:"fixed", top:0, left:0, right:0, height:`${heightPx}px`,
-      display:"flex", alignItems:"center", justifyContent:"center",
-      zIndex:10,
-      background:"linear-gradient(90deg,#0A0F14 0%,#0D1117 30%,#0D1117 70%,#0A0F14 100%)",
-      borderBottom:"1px solid rgba(255,255,255,0.06)", boxShadow:"0 12px 40px rgba(0,0,0,0.45)"
+      position: "fixed", top: 0, left: 0, right: 0, height: `${heightPx}px`,
+      display: "flex", alignItems: "center", justifyContent: "center",
+      zIndex: 10,
+      background: "linear-gradient(90deg,#0A0F14 0%,#0D1117 30%,#0D1117 70%,#0A0F14 100%)",
+      borderBottom: "1px solid rgba(255,255,255,0.06)", boxShadow: "0 12px 40px rgba(0,0,0,0.45)"
     }}>
       <div style={{
-        position:"absolute", top:3, left:0, right:0, height:3,
-        background:"linear-gradient(90deg,#1a73e8 0%,#3aaaff 35%,#1a73e8 65%,#3aaaff 100%)",
+        position: "absolute", top: 3, left: 0, right: 0, height: 3,
+        background: "linear-gradient(90deg,#1a73e8 0%,#3aaaff 35%,#1a73e8 65%,#3aaaff 100%)",
         opacity: loadingActive ? 0.25 : 0.9,
-        transition:"opacity 200ms ease"
-      }}/>
-      <div style={{ display:"flex", alignItems:"baseline", gap:4, padding:"0 16px" }}>
-        <Image
+        transition: "opacity 200ms ease"
+      }} />
+      <div style={{ display: "flex", alignItems: "baseline", gap: 4, padding: "0 16px" }}>
+        <img
           src="/brand/vyzen-ai-logo.png"
           alt="Vyzen Ai"
           width={260}
           height={80}
-          priority
-          style={{ height:"auto", filter:"drop-shadow(0 6px 18px rgba(0,0,0,0.45))" }}
+          style={{ height: "auto", filter: "drop-shadow(0 6px 18px rgba(0,0,0,0.45))" }}
         />
       </div>
     </div>
   );
 }
 
-/* ---------- loading bar (below Analyze) with % + rotating status + green flash ---------- */
+/* ---------- loading bar ---------- */
 function InlineLoadingBar({ active }) {
   const [progress, setProgress] = React.useState(0);
   const [messageIndex, setMessageIndex] = React.useState(0);
@@ -471,8 +474,8 @@ const VyzenChat = React.forwardRef(function VyzenChat(_props, ref) {
   );
 });
 
-/* ---------- Page ---------- */
-export default function VyzenAI() {
+/* ---------- Main App Component ---------- */
+export default function App() {
   const [caption, setCaption] = useState("");
   const [file, setFile] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -494,7 +497,7 @@ export default function VyzenAI() {
   }
 
   async function handleAnalyze() {
-    if (!file) return alert("Pick an image first.");
+    if (!file) return;
     setLoading(true);
     setError("");
     setCaption("");
@@ -507,24 +510,20 @@ export default function VyzenAI() {
       fd.append("file", small);
 
       const res = await fetch("/api/max-analyze", { method: "POST", body: fd });
-      const text = await res.text();
-      const data = JSON.parse(text);
-      if (!res.ok) throw new Error(data.detail || "Server error");
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || data.detail || "Server error");
 
-      // single caption    backend (safe caption)
       setCaption(data.caption || "(no caption)");
       setTask((data.affordances || []).map((a, i) => `${i + 1}. ${a}`).join("\n"));
       setMaxPayload(data);
 
-      // --- persist this scan if logged in (best-effort) ---
+      // Best-effort persistence logic
       try {
-        // 1) upload webp to get URL
         const fd2 = new FormData();
         fd2.append("file", small, small.name || "image.webp");
         const u = await fetch("/api/scans/upload", { method: "POST", body: fd2 });
         const uj = await u.json();
         if (u.ok && uj.url) {
-          // 2) generate a short title via ollama
           const gt = await fetch("/api/scans/gen-title", {
             method: "POST",
             headers: { "content-type": "application/json" },
@@ -532,27 +531,13 @@ export default function VyzenAI() {
           });
           const gjson = await gt.json();
           const title = gjson?.title || "My Scene";
-
-          // (optional) grab location
-          let lat = null, lon = null;
-          try {
-            await new Promise((res) => {
-              navigator.geolocation?.getCurrentPosition(
-                p => { lat = p.coords.latitude; lon = p.coords.longitude; res(); },
-                () => res(),
-                { maximumAge: 60_000, timeout: 1500 }
-              );
-            });
-          } catch {}
-
-          // 3) save record
           await fetch("/api/scans/create", {
             method: "POST",
             headers: { "content-type": "application/json" },
-            body: JSON.stringify({ imageUrl: uj.url, caption: data.caption || "", title, lat, lon })
+            body: JSON.stringify({ imageUrl: uj.url, caption: data.caption || "", title })
           });
         }
-      } catch {}
+      } catch (err) { }
     } catch (e) {
       setError(String(e.message || e));
     } finally {
@@ -583,126 +568,143 @@ export default function VyzenAI() {
   }
 
   const loadingActive = loading || taskLoading;
-  const BRAND_BAR_H = 70; // adjust header height here
+  const BRAND_BAR_H = 70;
 
   return (
     <main style={{
-      minHeight:"100vh", background:"#050505", color:"#f5f5f5",
-      fontFamily:"system-ui, sans-serif", textAlign:"center",
-      paddingTop: BRAND_BAR_H + 20, position:"relative", zIndex:1
+      minHeight: "100vh", background: "#050505", color: "#f5f5f5",
+      fontFamily: "system-ui, sans-serif", textAlign: "center",
+      paddingTop: BRAND_BAR_H + 20, position: "relative", zIndex: 1
     }}>
       <TopBrandBar loadingActive={loadingActive} heightPx={BRAND_BAR_H} />
       <TopRightAuth />
       <Starfield count={240} speed={0.4} />
 
       <OnlineBadge />
-      <p style={{ color:"#aaa", marginBottom:10 }}>
+      <p style={{ color: "#aaa", marginBottom: 10, marginTop: 10 }}>
         Visualize your image — Load your file to get the textual meaning.
       </p>
 
-      <div style={{ marginTop:20 }}>
-        <input type="file" accept="image/*" onChange={onFileChange} style={{ marginTop:16 }} />
+      <div style={{ marginTop: 20 }}>
+        <input type="file" accept="image/*" onChange={onFileChange} style={{ marginTop: 16 }} />
       </div>
 
-      {/* inline My Feed shortcut (always visible; optional to hide for signed-out) */}
-      <a
-        href="/vyzen-ai/feed"
-        style={{
-          marginRight:8, padding:"10px 14px", background:"#0b0d10", color:"#fff",
-          border:"1px solid #333", borderRadius:8, display:"inline-block"
-        }}
-      >
-        My Feed
-      </a>
+      <div style={{ marginTop: 20, display: "flex", justifyContent: "center", gap: 8 }}>
+        <a
+          href="/vyzen-ai/feed"
+          style={{
+            padding: "10px 14px", background: "#0b0d10", color: "#fff",
+            border: "1px solid #333", borderRadius: 8, textDecoration: "none",
+            fontSize: 14, fontWeight: 600
+          }}
+        >
+          My Feed
+        </a>
 
-      {/* Analyze button */}
-      <button
-        onClick={handleAnalyze}
-        disabled={loading || !file}
-        style={{
-          marginTop: 16,
-          padding: "12px 20px",
-          background: "#0b0d10",
-          color: "#fff",
-          border: "1px solid #333",
-          borderRadius: 10,
-          cursor: loading ? "not-allowed" : "pointer",
-          display: "inline-flex",
-          alignItems: "center",
-          gap: 8,
-          fontWeight: 600,
-          letterSpacing: 0.3,
-        }}
-      >
-        {loading && (
-          <span
-            style={{
-              width: 16,
-              height: 16,
-              borderRadius: "50%",
-              border: "2px solid rgba(255,255,255,0.3)",
-              borderTopColor: "#fff",
-              display: "inline-block",
-              animation: "vyzen-spin 0.8s linear infinite",
-            }}
-          />
-        )}
-        {loading ? "Analyzing..." : "Analyze Image"}
-      </button>
+        <button
+          onClick={handleAnalyze}
+          disabled={loading || !file}
+          style={{
+            padding: "10px 20px",
+            background: "#1a73e8",
+            color: "#fff",
+            border: "none",
+            borderRadius: 8,
+            cursor: loading ? "not-allowed" : "pointer",
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 8,
+            fontWeight: 600,
+          }}
+        >
+          {loading ? "Analyzing..." : "Analyze Image"}
+        </button>
+      </div>
 
-      {/* Progress bar appears just below the Analyze button */}
       <InlineLoadingBar active={loadingActive} />
 
-      {/* caption card */}
       {caption && (
-        <div key={caption} style={{
-          marginTop:40, padding:24, background:"#0f0f10", border:"1px solid #222",
-          borderRadius:10, maxWidth:720, marginLeft:"auto", marginRight:"auto",
-          textAlign:"center", animation:"vyzen-fade-in 420ms ease-out both"
+        <div style={{
+          marginTop: 40, padding: 32, background: "#0f0f10", border: "1px solid #222",
+          borderRadius: 16, maxWidth: 720, marginLeft: "auto", marginRight: "auto",
+          textAlign: "center", animation: "vyzen-fade-in 420ms ease-out both",
+          position: "relative", boxShadow: "0 20px 50px rgba(0,0,0,0.5)"
         }}>
-          <div style={{ color:"#9aa0a6", fontSize:12, marginBottom:8, textTransform:"uppercase", letterSpacing:1 }}>
-            Caption
+          <div style={{ color: "#9aa0a6", fontSize: 12, marginBottom: 12, textTransform: "uppercase", letterSpacing: 1.5, fontWeight: 600 }}>
+            Vyzen Analysis
           </div>
-          <div style={{ fontSize:18, lineHeight:1.8, fontWeight:500, color:"#f5f5f5" }}>
+          <div style={{ fontSize: 20, lineHeight: 1.7, fontWeight: 500, color: "#f5f5f5", marginBottom: 10 }}>
             {caption}
           </div>
+
+          {/* Speaker Button */}
+          <button
+            onClick={() => speak(caption)}
+            className="speaker-button"
+            title="Repeat Analysis"
+            style={{
+              position: "absolute",
+              bottom: 16,
+              right: 16,
+              background: "rgba(26,115,232,0.1)",
+              border: "1px solid rgba(26,115,232,0.3)",
+              color: "#1a73e8",
+              width: 44,
+              height: 44,
+              borderRadius: "50%",
+              cursor: "pointer",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              transition: "all 0.3s cubic-bezier(0.4, 0, 0.2, 1)"
+            }}
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ width: 22, height: 22 }}>
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor" />
+              <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+              <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+            </svg>
+          </button>
         </div>
       )}
 
-      {/* generate task + suggested actions */}
       {caption && (
         <>
           <button
             onClick={handleGenerateTask}
             disabled={taskLoading}
             style={{
-              marginTop:14, padding:"8px 14px", background:"#111", color:"#fff",
-              border:"1px solid #2a2a2a", borderRadius:8, cursor:taskLoading?"not-allowed":"pointer"
+              marginTop: 20, padding: "10px 18px", background: "#111", color: "#fff",
+              border: "1px solid #2a2a2a", borderRadius: 8, cursor: taskLoading ? "not-allowed" : "pointer",
+              fontWeight: 500
             }}
           >
-            {taskLoading ? "Thinking..." : "Generate Task"}
+            {taskLoading ? "Processing Tasks..." : "Generate Action Plan"}
           </button>
 
           {task && (
             <div style={{
-              marginTop:14, padding:16, background:"#0b0c10", border:"1px dashed #2b2f36",
-              borderRadius:8, maxWidth:720, marginLeft:"auto", marginRight:"auto",
-              color:"#e8eaed", fontSize:16, textAlign:"left", animation:"vyzen-fade-in 320ms ease-out both"
+              marginTop: 20, padding: 24, background: "#0b0c10", border: "1px dashed #2b2f36",
+              borderRadius: 12, maxWidth: 720, marginLeft: "auto", marginRight: "auto",
+              color: "#e8eaed", fontSize: 16, textAlign: "left", animation: "vyzen-fade-in 320ms ease-out both"
             }}>
-              <div style={{ fontWeight:600, marginBottom:8, color:"#9aa0a6" }}>Suggested actions</div>
-              <ol style={{ paddingLeft:18, margin:0, display:"grid", gap:8 }}>
+              <div style={{ fontWeight: 600, marginBottom: 12, color: "#9aa0a6", display: "flex", alignItems: "center", gap: 8 }}>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 11 12 14 22 4"></polyline><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>
+                Suggested Actions
+              </div>
+              <ol style={{ paddingLeft: 20, margin: 0, display: "grid", gap: 12 }}>
                 {parseTasks(task).map((item, idx) => (
-                  <li key={idx} style={{ lineHeight:1.6 }}>
+                  <li key={idx} style={{ lineHeight: 1.6 }}>
                     <button
                       onClick={() => handleTaskClick(item)}
                       style={{
-                        all:"unset",
-                        cursor:"pointer",
-                        color:"#8ab4f8",
-                        borderBottom:"1px dashed rgba(138,180,248,0.5)"
+                        all: "unset",
+                        cursor: "pointer",
+                        color: "#8ab4f8",
+                        borderBottom: "1px dashed rgba(138,180,248,0.3)",
+                        transition: "color 0.2s ease"
                       }}
-                      title="Open Vyzen (Llama 3.1) to execute this step"
-                      onMouseEnter={e => e.currentTarget.style.color = "#bcd3ff"}
+                      onMouseEnter={e => e.currentTarget.style.color = "#fff"}
                       onMouseLeave={e => e.currentTarget.style.color = "#8ab4f8"}
                     >
                       {item}
@@ -710,22 +712,45 @@ export default function VyzenAI() {
                   </li>
                 ))}
               </ol>
-              <div style={{ marginTop:10, fontSize:12, color:"#9aa0a6" }}>
-                Tip: Click any action to open <strong>Vyzen</strong> (Llama&nbsp;3.1) pre-filled with that step, and get guided execution.
-              </div>
             </div>
           )}
         </>
       )}
 
-      {error && <p style={{ color:"#f66", marginTop:12 }}>{error}</p>}
+      {error && <div style={{ color: "#ff5252", marginTop: 20, background: "rgba(255,82,82,0.1)", padding: "10px 20px", borderRadius: 8, display: "inline-block" }}>{error}</div>}
 
-      {/* Chat (for Suggested actions) */}
       <VyzenChat ref={chatRef} />
 
       <style jsx global>{`
-        @keyframes vyzen-fade-in { from { opacity:0; transform: translateY(6px); } to { opacity:1; transform:none; } }
-        @keyframes vyzen-spin { to { transform: rotate(360deg); } }
+        @keyframes vyzen-fade-in { 
+          from { opacity: 0; transform: translateY(10px); } 
+          to { opacity: 1; transform: translateY(0); } 
+        }
+        
+        .speaker-button:hover {
+          background: rgba(26,115,232,0.25) !important;
+          transform: scale(1.1) rotate(-5deg);
+          box-shadow: 0 0 20px rgba(26,115,232,0.3);
+        }
+        
+        .speaker-button:active {
+          transform: scale(0.9);
+        }
+
+        input[type="file"]::file-selector-button {
+          padding: 8px 16px;
+          border-radius: 8px;
+          border: 1px solid #333;
+          background: #111;
+          color: #fff;
+          cursor: pointer;
+          margin-right: 12px;
+          transition: background 0.2s;
+        }
+
+        input[type="file"]::file-selector-button:hover {
+          background: #222;
+        }
       `}</style>
     </main>
   );
