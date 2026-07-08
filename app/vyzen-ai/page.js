@@ -773,9 +773,6 @@ export default function VyzenAI() {
   </div>
 )}
 
-        </>
-      )}
-
       {error && <p style={{ color:"#f66", marginTop:12 }}>{error}</p>}
 
       {/* Chat (for Suggested actions) */}
