@@ -140,38 +140,6 @@ function Starfield({ count = 150, speed = 0.05 }) {
   );
 }
 
-// at the top of the component:
-const { speak } = useTTS();
-const [hiCaption, setHiCaption] = useState("");
-const [translating, setTranslating] = useState(false);
-
-async function handleSpeakEnglish() {
-  if (!caption) return;
-  speak(caption, { lang: "en-US", rate: 0.98, pitch: 1.0 });
-}
-
-async function handleTranslateAndSpeakHindi() {
-  if (!caption) return;
-  setTranslating(true);
-  try {
-    const r = await fetch("/api/translate", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ text: caption, target: "hi" }),
-    });
-    const j = await r.json();
-    const out = j?.translated || caption;   // fallback
-    setHiCaption(out);
-    // speak in Hindi
-    speak(out, { lang: "hi-IN", rate: 1.0, pitch: 1.0 });
-  } catch (e) {
-    // fallback: just speak English if translation failed
-    speak(caption, { lang: "en-US" });
-  } finally {
-    setTranslating(false);
-  }
-}
-
 /* ---------- top right auth ---------- */
 function TopRightAuth() {
   const [session, setSession] = React.useState(null);
@@ -523,6 +491,8 @@ export default function VyzenAI() {
   const [task, setTask] = useState("");
   const [taskLoading, setTaskLoading] = useState(false);
   const [maxPayload, setMaxPayload] = useState(null);
+  const [hiCaption, setHiCaption] = useState("");
+  const [translating, setTranslating] = useState(false);
 
   const chatRef = useRef(null);
   const { speak } = useTTS({ rate: 0.92, pitch: 0.75, voiceQuery: /baritone|male|en.*us/i });
@@ -530,6 +500,33 @@ export default function VyzenAI() {
   useEffect(() => { speak("Hello user, select an image you want to know about."); }, [speak]);
   useEffect(() => { if (caption) speak(caption); }, [caption, speak]);
   useEffect(() => { if (task) speak(task); }, [task, speak]);
+
+  async function handleSpeakEnglish() {
+    if (!caption) return;
+    speak(caption, { lang: "en-US", rate: 0.98, pitch: 1.0 });
+  }
+
+  async function handleTranslateAndSpeakHindi() {
+    if (!caption) return;
+    setTranslating(true);
+    try {
+      const r = await fetch("/api/translate", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ text: caption, target: "hi" }),
+      });
+      const j = await r.json();
+      const out = j?.translated || caption;   // fallback
+      setHiCaption(out);
+      // speak in Hindi
+      speak(out, { lang: "hi-IN", rate: 1.0, pitch: 1.0 });
+    } catch (e) {
+      // fallback: just speak English if translation failed
+      speak(caption, { lang: "en-US" });
+    } finally {
+      setTranslating(false);
+    }
+  }
 
   function onFileChange(e) {
     setFile(e.target.files?.[0] || null);

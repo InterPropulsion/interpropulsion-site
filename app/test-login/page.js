@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import Link from "next/link";
 
 export default function TestLogin() {
   const [session, setSession] = useState(null);
@@ -28,7 +29,7 @@ export default function TestLogin() {
   return (
     <div style={{ textAlign: "center", marginTop: "100px" }}>
       <h2>Vyzen AI Login Test</h2>
-      <a
+      <Link
         href="/api/auth/signin/google"
         style={{
           display: "inline-block",
@@ -42,7 +43,7 @@ export default function TestLogin() {
         }}
       >
         Sign in with Google
-      </a>
+      </Link>
     </div>
   );
 }
