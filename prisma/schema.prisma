@@ -15,7 +15,19 @@ model User {
   accounts      Account[]
   sessions      Session[]
   scans         Scan[]
+  papers        Paper[]
   createdAt     DateTime @default(now())
+}
+
+model Paper {
+  id        String   @id @default(cuid())
+  slug      String   @unique
+  title     String
+  summary   String
+  content   String
+  author    User     @relation(fields: [authorId], references: [id])
+  authorId  String
+  createdAt DateTime @default(now())
 }
 
 model Scan {

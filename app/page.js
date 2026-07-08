@@ -162,6 +162,11 @@ export default function Home() {
           title="Aero Flight"
           subtitle="Aero is a drone with great controls and Vyzen as its brain"
         />
+        <SimpleCard
+          href="/papers"
+          title="Papers"
+          subtitle="Read and publish write-ups on drone and propulsion projects"
+        />
       </section>
 
       <footer className="footer">© {new Date().getFullYear()} InterPropulsion</footer>
